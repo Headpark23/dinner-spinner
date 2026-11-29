@@ -358,6 +358,7 @@ const VIEW_PATHS = ['/', '/takeaway', '/fridge', '/tonight', '/stats', '/recipes
 const viewFromPath = (pathname: string): number | null => {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/kitchen') return 2; // the old name for the fridge
+  if (clean === '/privacy' || clean === '/terms') return 7; // the privacy sheet opens over More
   const i = VIEW_PATHS.indexOf(clean);
   return i === -1 ? null : i;
 };

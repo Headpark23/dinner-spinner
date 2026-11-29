@@ -209,13 +209,28 @@ const BackToMore: React.FC = () => {
   );
 };
 
+const PRIVACY_PATH = /^\/(privacy|terms)\/?$/;
+
 const MainCabinet: React.FC = () => {
   const { activeView } = useDinner();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [isFamilyOpen, setIsFamilyOpen] = useState(false);
   const [isProOpen, setIsProOpen] = useState(false);
-  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  // /privacy is a real link (Google's sign-in screen points at it), so it opens the privacy sheet.
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(
+    () => typeof window !== 'undefined' && PRIVACY_PATH.test(window.location.pathname)
+  );
+  const closePrivacy = () => {
+    setIsPrivacyOpen(false);
+    if (PRIVACY_PATH.test(window.location.pathname)) {
+      try {
+        window.history.replaceState(window.history.state, '', '/more');
+      } catch {
+        // history may be unavailable; the sheet still closes
+      }
+    }
+  };
 
   const stage = useDinnerStage();
   useEffect(() => {
@@ -280,9 +295,9 @@ const MainCabinet: React.FC = () => {
         onClose={() => setIsProOpen(false)}
         onOpenFamily={() => setIsFamilyOpen(true)}
       />
-      <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
+      <PrivacyModal isOpen={isPrivacyOpen} onClose={closePrivacy} />
       <RulesModal isOpen={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
-      <WelcomeSheet />
+      {!isPrivacyOpen && <WelcomeSheet />}
       <JoinSheet />
     </div>
   );
