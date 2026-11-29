@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useDinner } from '../context/DinnerContext';
-import { Volume2, VolumeX, CircleHelp, ArrowRight, Moon, Sun, Share2, Check } from 'lucide-react';
+import { Volume2, VolumeX, CircleHelp, ArrowRight, Moon, Sun, Share2, Check, Coffee } from 'lucide-react';
 import { useTheme } from '../utils/theme';
 
 interface CabinetHeaderProps {
@@ -88,6 +88,16 @@ export const CabinetHeader: React.FC<CabinetHeaderProps> = ({ onOpenRules }) => 
           >
             {copied ? <Check className="h-[18px] w-[18px] text-tomato" strokeWidth={2} /> : <Share2 className="h-[18px] w-[18px]" strokeWidth={1.8} />}
           </button>
+          <a
+            href="https://ko-fi.com/martinwhite42402"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Support Dinner Spinner on Ko-fi"
+            title="Support Dinner Spinner on Ko-fi"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
+          >
+            <Coffee className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          </a>
           <button
             type="button"
             aria-label="How it works"
