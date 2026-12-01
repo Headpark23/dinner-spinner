@@ -74,6 +74,7 @@ import { missingCost, costPerHead, costLimitValue, type CostLimit } from '../uti
 import { repairImportedMeal } from '../utils/recipeImport';
 import { buildReels, reelExtras, type ComboMode } from '../utils/reelParts';
 import { HOME_VIEW, pathForView, viewFromPath, viewFromQuery } from '../utils/navigation';
+import { nudgeCombo, selectCombo } from '../utils/comboSelection';
 
 interface DinnerContextType {
   // Machine State
@@ -95,6 +96,8 @@ interface DinnerContextType {
   restrictions: { diets: DietId[]; avoid: string[] };
   costRule: { limit: number; of: (m: Meal) => number };
   costRelaxed: boolean;
+  /** Why the latest component-reel result exceeded the selected budget, if it did. */
+  comboCostNotice: 'relaxed' | 'holds-blocked' | null;
   effort: EffortFilter;
   setEffort: (e: EffortFilter) => void;
   clearoutActive: boolean;
@@ -463,14 +466,24 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     return 'single';
   });
-  const [timeStake, setTimeStake] = useState<TimeFilter>('any');
-  const [effort, setEffort] = useState<EffortFilter>('any');
+  const [comboCostNotice, setComboCostNotice] = useState<'relaxed' | 'holds-blocked' | null>(null);
+  const [timeStake, setTimeStakeState] = useState<TimeFilter>('any');
+  const setTimeStake = (next: TimeFilter) => {
+    setTimeStakeState(next);
+    setComboCostNotice(null);
+  };
+  const [effort, setEffortState] = useState<EffortFilter>('any');
+  const setEffort = (next: EffortFilter) => {
+    setEffortState(next);
+    setComboCostNotice(null);
+  };
   const [costLimit, setCostLimitState] = useState<CostLimit>(() => {
     const saved = loadStored<string>('cost', 'any');
     return saved === 'free' || saved === '5' || saved === '10' ? saved : 'any';
   });
   const setCostLimit = (c: CostLimit) => {
     setCostLimitState(c);
+    setComboCostNotice(null);
     localStorage.setItem(`${STORAGE_KEY}_cost`, JSON.stringify(c));
   };
   const [clearoutActive, setClearoutActive] = useState<boolean>(false);
@@ -1057,6 +1070,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const setMode = (nextMode: MachineMode) => {
     sound.playHold();
     setModeState(nextMode);
+    setComboCostNotice(null);
     setHeldReels([false, false, false, false]);
     if (nextMode !== 'single') {
       const initial = comboReels[nextMode].map((list) => list[0].label);
@@ -1118,6 +1132,19 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     labels,
     meal: buildComboMeal(m, labels, ...comboLimits(m)),
   });
+  const comboSelectionInput = (m: ComboMode) => {
+    const [comboTimeStake, comboEffortLevel] = comboLimits(m);
+    return {
+      mode: m,
+      reels: comboReels[m],
+      currentLabels: customReelResult,
+      heldReels,
+      limit: costRule.limit,
+      costOf: costRule.of,
+      timeStake: comboTimeStake,
+      effort: comboEffortLevel,
+    };
+  };
   const exactEffortMatchCount = eligibleInfo.exactMatchCount;
   const costRelaxed = !!eligibleInfo.costRelaxed;
 
@@ -1139,14 +1166,10 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setActiveMealResult(meals[nextIndex]);
       }
     } else {
-      const list = comboReels[mode][reelIndex] || comboReels[mode][0];
-      const currentVal = customReelResult[reelIndex];
-      const currentIndex = list.findIndex((i) => i.label === currentVal);
-      const nextReels = [...customReelResult];
-      nextReels[reelIndex] = list[(currentIndex + 1) % list.length].label;
-      const settled = settleReels(mode, nextReels);
-      setCustomReelResult(settled.labels);
-      setActiveMealResult(settled.meal);
+      const result = nudgeCombo({ ...comboSelectionInput(mode), reelIndex });
+      setCustomReelResult(result.labels);
+      setActiveMealResult(result.meal);
+      setComboCostNotice(result.holdsBlockedBudget ? 'holds-blocked' : result.costRelaxed ? 'relaxed' : null);
     }
   };
 
@@ -1169,6 +1192,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       clearInterval(tickInterval);
 
       if (mode === 'single') {
+        setComboCostNotice(null);
         const { pool } = filterEligibleMeals(meals, timeStake, effort, effBanned, effDiets, costRule);
         if (pool.length === 0) {
           // Every dish clashes with the household's diets: show nothing rather than a wrong dish.
@@ -1180,13 +1204,10 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           sound.playWin();
         }
       } else {
-        const newRes = [...customReelResult];
-        comboReels[mode].forEach((list, i) => {
-          if (!heldReels[i]) newRes[i] = list[Math.floor(Math.random() * list.length)].label;
-        });
-        const settled = settleReels(mode, newRes);
-        setCustomReelResult(settled.labels);
-        setActiveMealResult(settled.meal);
+        const result = selectCombo({ ...comboSelectionInput(mode), random: Math.random });
+        setCustomReelResult(result.labels);
+        setActiveMealResult(result.meal);
+        setComboCostNotice(result.holdsBlockedBudget ? 'holds-blocked' : result.costRelaxed ? 'relaxed' : null);
         sound.playReelLock();
         sound.playWin();
       }
@@ -2679,6 +2700,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         restrictions,
         costRule,
         costRelaxed,
+        comboCostNotice,
 
         consecutiveRejections,
         takeawayOverrideActive,

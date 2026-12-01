@@ -91,6 +91,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFam
     costLimit,
     setCostLimit,
     costRelaxed,
+    comboCostNotice,
     cupboard,
     weekPlan,
     meals,
@@ -198,6 +199,14 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFam
       <PreSpinControls />
 
       <ReelWindow onSpin={spin} />
+
+      {mode !== 'single' && comboCostNotice && (
+        <Notice tone={comboCostNotice === 'holds-blocked' ? 'tomato' : 'neutral'}>
+          {comboCostNotice === 'holds-blocked'
+            ? 'Those held reels put every plate over your budget, so this is the closest match. Release a hold or raise the budget before the next Start.'
+            : 'No plate fits that budget, so this is the lowest-cost combination available. Raise the budget to widen the next spin.'}
+        </Notice>
+      )}
 
       {useUpOn && (
         <p className="-mt-1 flex items-center justify-center gap-1.5 text-center text-[12.5px] font-medium text-sage">
