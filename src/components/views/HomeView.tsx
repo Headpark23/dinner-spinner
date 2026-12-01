@@ -21,7 +21,11 @@ const PhotoAction: React.FC<{
       aria-label={`${action.title}. ${description}`}
       className={cx(
         'group relative isolate w-full overflow-hidden border border-white/15 text-left text-white shadow-[0_9px_20px_-13px_rgba(25,18,12,0.8),inset_0_1px_0_rgba(255,255,255,0.25),inset_0_-3px_0_rgba(0,0,0,0.22)] outline-none transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(25,18,12,0.85),inset_0_1px_0_rgba(255,255,255,0.28),inset_0_-3px_0_rgba(0,0,0,0.2)] focus-visible:ring-3 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-0 active:scale-[0.985] active:shadow-[0_3px_8px_-5px_rgba(25,18,12,0.8),inset_0_2px_4px_rgba(0,0,0,0.25)]',
-        size === 'hero' ? 'min-h-[142px] rounded-[28px] p-5' : size === 'wide' ? 'min-h-[86px] rounded-[22px] p-4' : 'min-h-[128px] rounded-[22px] p-3.5'
+        size === 'hero'
+          ? 'flex min-h-[96px] items-center gap-3 rounded-[24px] py-3.5 pl-4 pr-3.5'
+          : size === 'wide'
+            ? 'flex min-h-[64px] items-center gap-3 rounded-[20px] px-3.5 py-2.5'
+            : 'flex min-h-[86px] flex-col justify-between gap-1.5 rounded-[20px] p-3'
       )}
     >
       <img
@@ -33,22 +37,42 @@ const PhotoAction: React.FC<{
       <span className={cx('absolute inset-0 -z-10 bg-gradient-to-r', action.wash)} aria-hidden="true" />
       <span className="absolute inset-0 -z-10 bg-[linear-gradient(105deg,rgba(0,0,0,.35)_0%,rgba(0,0,0,.08)_58%,rgba(0,0,0,.02)_100%)]" aria-hidden="true" />
 
-      <span className={cx('relative flex h-11 w-11 items-center justify-center rounded-2xl ring-1 shadow-sm backdrop-blur-[2px]', action.iconPlate, size === 'hero' && 'h-14 w-14')}>
-        <Icon className={size === 'hero' ? 'h-9 w-9' : 'h-5.5 w-5.5'} aria-hidden />
-      </span>
-
-      <span className={cx('relative mt-3 flex items-end justify-between gap-2', size === 'wide' && 'mt-2')}>
-        <span className="min-w-0">
-          {badge && <span className="mb-1 inline-flex rounded-full bg-white/16 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.07em] ring-1 ring-white/20 backdrop-blur-sm">{badge}</span>}
-          <span className={cx('block font-display font-semibold leading-tight text-balance drop-shadow-sm', size === 'hero' ? 'text-[27px]' : size === 'wide' ? 'text-[20px]' : 'text-[18px]')}>
-            {action.title}
+      {size === 'hero' ? (
+        <>
+          <span className="relative min-w-0 flex-1">
+            {badge && <span className="mb-1 inline-flex rounded-full bg-white/16 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] ring-1 ring-white/20 backdrop-blur-sm">{badge}</span>}
+            <span className="block font-display text-[23px] font-semibold leading-tight drop-shadow-sm">{action.title}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-white/84 line-clamp-2">{description}</span>
           </span>
-          <span className={cx('mt-1 block max-w-[24rem] leading-snug text-white/84', size === 'hero' ? 'text-[14px]' : 'text-[12px]', size === 'tile' && 'line-clamp-2')}>
-            {description}
+          <span className={cx('relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ring-1 shadow-sm backdrop-blur-[2px] transition-transform duration-200 group-hover:rotate-[-4deg]', action.iconPlate)}>
+            <Icon className="h-12 w-12" aria-hidden />
           </span>
-        </span>
-        {(size === 'hero' || size === 'wide') && <ArrowRight className="mb-1 h-5 w-5 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />}
-      </span>
+        </>
+      ) : size === 'wide' ? (
+        <>
+          <span className={cx('relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 shadow-sm backdrop-blur-[2px]', action.iconPlate)}>
+            <Icon className="h-5 w-5" aria-hidden />
+          </span>
+          <span className="relative min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="font-display text-[18px] font-semibold leading-tight drop-shadow-sm">{action.title}</span>
+              {badge && <span className="inline-flex rounded-full bg-white/16 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] ring-1 ring-white/20 backdrop-blur-sm">{badge}</span>}
+            </span>
+            <span className="mt-0.5 block truncate text-[12px] leading-snug text-white/84">{description}</span>
+          </span>
+          <ArrowRight className="relative h-5 w-5 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </>
+      ) : (
+        <>
+          <span className="relative flex items-center gap-2">
+            <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ring-1 shadow-sm backdrop-blur-[2px]', action.iconPlate)}>
+              <Icon className="h-4.5 w-4.5" aria-hidden />
+            </span>
+            <span className="min-w-0 font-display text-[16px] font-semibold leading-tight drop-shadow-sm">{action.title}</span>
+          </span>
+          <span className="relative block truncate text-[11.5px] leading-snug text-white/84">{description}</span>
+        </>
+      )}
     </button>
   );
 };
@@ -82,15 +106,13 @@ export const HomeView: React.FC = () => {
       : vote.description;
 
   return (
-    <div className="space-y-3.5 pb-2">
-      <section className="px-1 pb-1 pt-1" aria-labelledby="home-heading">
+    <div className="-mt-1 space-y-2.5">
+      <section className="px-1" aria-labelledby="home-heading">
         <p className="eyebrow text-tomato">Dinner, without the debate</p>
-        <h1 id="home-heading" className="mt-1.5 max-w-[440px] font-display text-[31px] font-semibold leading-[1.04] tracking-[-0.025em] text-ink text-balance">
+        <h1 id="home-heading" className="mt-1 font-display text-[26px] font-semibold leading-[1.05] tracking-[-0.025em] text-ink text-balance">
           Make dinner easier.
         </h1>
-        <p className="mt-2 max-w-[470px] text-[14.5px] leading-relaxed text-ink-2">
-          Choose tonight’s meal, cook from what you have, plan the shop or let everyone vote — it’s all here.
-        </p>
+        <p className="mt-1 text-[13.5px] leading-snug text-ink-2">Spin, vote, cook and shop, all in one place.</p>
       </section>
 
       <PhotoAction
@@ -109,7 +131,7 @@ export const HomeView: React.FC = () => {
         badge={proposedMeal && !agreedMeal ? 'Needs your vote' : undefined}
       />
 
-      <div className="grid grid-cols-2 gap-3" aria-label="Dinner tools">
+      <div className="grid grid-cols-2 gap-2.5" aria-label="Dinner tools">
         {tiles.map((action) => {
           const description =
             action.key === 'shopping' && toBuy > 0
