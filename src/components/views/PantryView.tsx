@@ -238,6 +238,8 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisSuccess, setAnalysisSuccess] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Same handler, but phones open the rear camera straight away instead of the photo library.
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [currentUploadType, setCurrentUploadType] = useState<ScanType>('snap-fridge');
   const [aiRecipePrompt, setAiRecipePrompt] = useState('');
 
@@ -298,13 +300,14 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
     setAnalysisSuccess(msg);
   };
 
-  const triggerCameraUpload = (type: ScanType) => {
+  const triggerCameraUpload = (type: ScanType, source: 'camera' | 'library' = 'camera') => {
     setCurrentUploadType(type);
     setAnalysisError(null);
     setAnalysisSuccess(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-      fileInputRef.current.click();
+    const input = source === 'camera' ? cameraInputRef.current : fileInputRef.current;
+    if (input) {
+      input.value = '';
+      input.click();
     }
   };
 
@@ -631,18 +634,29 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                       <p className="text-[12px] text-ink-2">{row.body}</p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Button size="sm" variant="secondary" disabled={!!analyzing} onClick={() => triggerCameraUpload(row.type)}>
-                        Upload
+                      <Button size="sm" variant="secondary" disabled={!!analyzing} onClick={() => triggerCameraUpload(row.type, 'camera')}>
+                        <Camera className="h-3.5 w-3.5" /> Take photo
                       </Button>
-                      {row.type !== 'recipe-photo' && (
+                      <div className="flex items-center gap-2.5">
                         <button
+                          type="button"
                           disabled={!!analyzing}
-                          onClick={() => callAnalyze(row.type, { textPrompt: 'Sample', demo: true })}
-                          className="text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
+                          onClick={() => triggerCameraUpload(row.type, 'library')}
+                          className="min-h-6 text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
                         >
-                          Try a sample
+                          Choose a photo
                         </button>
-                      )}
+                        {row.type !== 'recipe-photo' && (
+                          <button
+                            type="button"
+                            disabled={!!analyzing}
+                            onClick={() => callAnalyze(row.type, { textPrompt: 'Sample', demo: true })}
+                            className="min-h-6 text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
+                          >
+                            Sample
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </Card>
                 </li>
@@ -665,6 +679,16 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
         ref={fileInputRef}
         onChange={handleFileChange}
         accept="image/*"
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+      />
+      <input
+        type="file"
+        ref={cameraInputRef}
+        onChange={handleFileChange}
+        accept="image/*"
+        capture="environment"
         className="hidden"
         aria-hidden="true"
         tabIndex={-1}
