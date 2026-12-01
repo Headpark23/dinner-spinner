@@ -120,6 +120,11 @@ test('Dynamic Reel Synthesis: 3-Reel and 4-Reel Sunday Roast generate accurate m
   assert.ok(sunday4.title.includes('Crispy Pork Belly'));
   assert.ok(sunday4.title.includes('Duck Fat Garlic Parmentier'));
   assert.equal(sunday4.prepSteps.length, 6);
+  assert.doesNotMatch(
+    `${sunday4.description} ${sunday4.tags.join(' ')}`,
+    /jackpot|bet|gambl/i,
+    'the pub-style machine stays playful without gambling language'
+  );
 });
 
 test('Reverse Prep Timer Engine: calculates accurate HH:MM steps from eating time', () => {

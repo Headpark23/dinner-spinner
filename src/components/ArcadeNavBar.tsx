@@ -1,10 +1,8 @@
 import React from 'react';
 import { useDinner } from '../context/DinnerContext';
-import { UtensilsCrossed, BookOpen, ShoppingBasket, CookingPot, Menu } from 'lucide-react';
+import { House, BookOpen, ShoppingBasket, CookingPot, Menu } from 'lucide-react';
 import { cx } from './ui';
-
-/** Which tab owns each internal view id. Takeaway (1) and Stats (4) live under More. */
-const TAB_OF_VIEW: Record<number, string> = { 0: 'dinner', 3: 'dinner', 5: 'recipes', 6: 'shopping', 2: 'fridge', 1: 'more', 4: 'more', 7: 'more' };
+import { HOME_TAB_DESTINATION, TAB_OF_VIEW } from '../utils/appShell';
 
 export const ArcadeNavBar: React.FC = () => {
   const { activeView, setActiveView, takeawayOverrideActive, pantry, agreedMeal, proposedMeal, shoppingList } =
@@ -12,14 +10,14 @@ export const ArcadeNavBar: React.FC = () => {
 
   const redPantryCount = pantry.filter((p) => p.freshness === 'red').length;
   const toBuy = shoppingList.filter((i) => !i.checked).length;
-  const activeTab = TAB_OF_VIEW[activeView] ?? 'dinner';
+  const activeTab = TAB_OF_VIEW[activeView] ?? 'home';
 
   const items = [
     {
-      key: 'dinner',
-      label: 'Dinner',
-      icon: UtensilsCrossed,
-      go: () => setActiveView(agreedMeal || proposedMeal ? 3 : 0),
+      key: 'home',
+      label: 'Home',
+      icon: House,
+      go: () => setActiveView(HOME_TAB_DESTINATION),
       dot: agreedMeal ? 'sage' : proposedMeal ? 'saffron' : undefined,
       hint: agreedMeal ? 'dinner agreed' : proposedMeal ? 'waiting for a vote' : undefined,
     },

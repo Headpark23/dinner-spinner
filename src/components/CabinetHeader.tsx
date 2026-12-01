@@ -50,9 +50,9 @@ export const CabinetHeader: React.FC<CabinetHeaderProps> = ({ onOpenRules }) => 
     <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/88 backdrop-blur-md">
       <div className="flex h-15 items-center justify-between px-4">
         <button
-          onClick={() => setActiveView(0)}
+          onClick={() => setActiveView(8)}
           className="group flex min-h-11 items-center gap-2.5 rounded-xl px-1 text-left"
-          aria-label="Dinner Spinner, go to the spinner"
+          aria-label="Dinner Spinner, go to Home"
         >
           <Mark />
           <span className="font-display text-[21px] font-semibold leading-none tracking-tight text-ink">
@@ -110,7 +110,7 @@ export const CabinetHeader: React.FC<CabinetHeaderProps> = ({ onOpenRules }) => 
         </div>
       </div>
 
-      {takeawayOverrideActive && activeView !== 1 && (
+      {takeawayOverrideActive && activeView !== 1 && activeView !== 8 && (
         <button
           onClick={() => setActiveView(1)}
           className="flex w-full items-center justify-between gap-2 bg-tomato px-4 py-2.5 text-left text-[14px] text-white"
