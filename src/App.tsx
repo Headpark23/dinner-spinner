@@ -13,6 +13,7 @@ import { PantryView } from './components/views/PantryView';
 import { VotingView } from './components/views/VotingView';
 import { ScorecardView } from './components/views/ScorecardView';
 import { MoreView } from './components/views/MoreView';
+import { HomeView } from './components/views/HomeView';
 import { UpdateNotice } from './components/InstallUpdate';
 import { MilestoneToast } from './components/MilestoneToast';
 import { DinnerSteps, InProgressBanner, useDinnerStage } from './components/DinnerSteps';
@@ -27,6 +28,7 @@ import { PrivacyModal } from './components/PrivacyModal';
 import { resolveMealPhoto } from './data/photos';
 import { Card, FreshDot, Switch, cx } from './components/ui';
 import { ArrowRight, Check, ChevronLeft, Clock, Flame } from 'lucide-react';
+import { showBottomNavigation, showGlobalStatusChrome, showTonightPanel } from './utils/appShell';
 
 /** Desktop companion column: editorial "Tonight at a Glance" kitchen board. */
 const TonightPanel: React.FC = () => {
@@ -224,12 +226,17 @@ const MainCabinet: React.FC = () => {
         <CabinetHeader onOpenRules={() => setIsRulesOpen(true)} />
 
         <main id="main" className="flex-1 px-4 pt-5 pb-8">
-          <UpdateNotice />
-          <MilestoneToast />
-          <JoinedBanner />
-          <LiveVoteBanner />
-          <VoteNewsBanner />
+          {showGlobalStatusChrome(activeView) && (
+            <>
+              <UpdateNotice />
+              <MilestoneToast />
+              <JoinedBanner />
+              <LiveVoteBanner />
+              <VoteNewsBanner />
+            </>
+          )}
           <div key={activeView} className="fade-up">
+            {activeView === 8 && <HomeView />}
             {(activeView === 0 || activeView === 3) && (
               <div className="space-y-4">
                 {activeView === 3 && <DinnerSteps />}
@@ -264,10 +271,10 @@ const MainCabinet: React.FC = () => {
           </div>
         </main>
 
-        <ArcadeNavBar />
+        {showBottomNavigation(activeView) && <ArcadeNavBar />}
       </div>
 
-      <TonightPanel />
+      {showTonightPanel(activeView) && <TonightPanel />}
 
       <ProfileSyncModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <FamilySheet isOpen={isFamilyOpen} onClose={() => setIsFamilyOpen(false)} />
