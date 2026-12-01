@@ -12,7 +12,8 @@ const PhotoAction: React.FC<{
   size: 'hero' | 'wide' | 'tile';
   description?: string;
   badge?: string;
-}> = ({ action, onClick, size, description = action.description, badge }) => {
+  className?: string;
+}> = ({ action, onClick, size, description = action.description, badge, className }) => {
   const Icon = action.icon;
   return (
     <button
@@ -25,7 +26,8 @@ const PhotoAction: React.FC<{
           ? 'flex min-h-[96px] items-center gap-3 rounded-[24px] py-3.5 pl-4 pr-3.5'
           : size === 'wide'
             ? 'flex min-h-[64px] items-center gap-3 rounded-[20px] px-3.5 py-2.5'
-            : 'flex min-h-[86px] flex-col justify-between gap-1.5 rounded-[20px] p-3'
+            : 'flex h-full min-h-[86px] flex-col justify-between gap-1.5 rounded-[20px] p-3 tall:p-3.5',
+        className
       )}
     >
       <img
@@ -41,11 +43,11 @@ const PhotoAction: React.FC<{
         <>
           <span className="relative min-w-0 flex-1">
             {badge && <span className="mb-1 inline-flex rounded-full bg-white/16 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] ring-1 ring-white/20 backdrop-blur-sm">{badge}</span>}
-            <span className="block font-display text-[23px] font-semibold leading-tight drop-shadow-sm">{action.title}</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-white/84 line-clamp-2">{description}</span>
+            <span className="block font-display text-[23px] font-semibold leading-tight drop-shadow-sm tall:text-[27px]">{action.title}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug tall:mt-1 tall:text-[14px] text-white/84 line-clamp-2">{description}</span>
           </span>
-          <span className={cx('relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ring-1 shadow-sm backdrop-blur-[2px] transition-transform duration-200 group-hover:rotate-[-4deg]', action.iconPlate)}>
-            <Icon className="h-12 w-12" aria-hidden />
+          <span className={cx('relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ring-1 tall:h-20 tall:w-20 tall:rounded-[20px] shadow-sm backdrop-blur-[2px] transition-transform duration-200 group-hover:rotate-[-4deg]', action.iconPlate)}>
+            <Icon className="h-12 w-12 tall:h-15 tall:w-15" aria-hidden />
           </span>
         </>
       ) : size === 'wide' ? (
@@ -68,9 +70,9 @@ const PhotoAction: React.FC<{
             <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ring-1 shadow-sm backdrop-blur-[2px]', action.iconPlate)}>
               <Icon className="h-4.5 w-4.5" aria-hidden />
             </span>
-            <span className="min-w-0 font-display text-[16px] font-semibold leading-tight drop-shadow-sm">{action.title}</span>
+            <span className="min-w-0 font-display text-[16px] font-semibold leading-tight drop-shadow-sm tall:text-[17px]">{action.title}</span>
           </span>
-          <span className="relative block truncate text-[11.5px] leading-snug text-white/84">{description}</span>
+          <span className="relative block truncate text-[11.5px] leading-snug text-white/84 tall:line-clamp-2 tall:whitespace-normal tall:text-[12px]">{description}</span>
         </>
       )}
     </button>
@@ -105,8 +107,10 @@ export const HomeView: React.FC = () => {
       ? `Vote now on ${proposedMeal.title}`
       : vote.description;
 
+  // Fill the screen below the header (61px) and main padding (52px, less the -4px pull-up),
+  // capped so desktop doesn't stretch. Spare height goes to the spin card and the tiles.
   return (
-    <div className="-mt-1 space-y-2.5">
+    <div className="-mt-1 flex min-h-[min(calc(100dvh-109px),880px)] flex-col gap-2.5">
       <section className="px-1" aria-labelledby="home-heading">
         <p className="eyebrow text-tomato">Dinner, without the debate</p>
         <h1 id="home-heading" className="mt-1 font-display text-[26px] font-semibold leading-[1.05] tracking-[-0.025em] text-ink text-balance">
@@ -119,6 +123,7 @@ export const HomeView: React.FC = () => {
         action={spin}
         onClick={() => open(spin)}
         size="hero"
+        className="flex-[1_1_auto] max-h-[190px]"
         description={spinDescription}
         badge={agreedMeal ? 'Dinner agreed' : proposedMeal ? 'Vote open' : 'Kitchen open'}
       />
@@ -131,7 +136,7 @@ export const HomeView: React.FC = () => {
         badge={proposedMeal && !agreedMeal ? 'Needs your vote' : undefined}
       />
 
-      <div className="grid grid-cols-2 gap-2.5" aria-label="Dinner tools">
+      <div className="grid flex-[3_1_auto] grid-cols-2 grid-rows-[repeat(3,minmax(min-content,1fr))] gap-2.5" aria-label="Dinner tools">
         {tiles.map((action) => {
           const description =
             action.key === 'shopping' && toBuy > 0
