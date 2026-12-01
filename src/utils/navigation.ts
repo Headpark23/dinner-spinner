@@ -1,0 +1,57 @@
+export const HOME_VIEW = 8;
+
+// Indexed by the stable internal view id. Home was added at 8 so existing
+// links, notifications and shared state can keep their original ids.
+export const VIEW_PATHS = [
+  '/spinner',
+  '/takeaway',
+  '/fridge',
+  '/tonight',
+  '/stats',
+  '/recipes',
+  '/shopping',
+  '/more',
+  '/',
+] as const;
+
+const QUERY_VIEWS: Record<string, number> = {
+  '0': 0,
+  spinner: 0,
+  machine: 0,
+  '1': 1,
+  takeaway: 1,
+  '2': 2,
+  pantry: 2,
+  kitchen: 2,
+  '3': 3,
+  vote: 3,
+  voting: 3,
+  tonight: 3,
+  '4': 4,
+  stats: 4,
+  scorecard: 4,
+  '5': 5,
+  recipes: 5,
+  '6': 6,
+  shopping: 6,
+  '7': 7,
+  more: 7,
+  '8': HOME_VIEW,
+  home: HOME_VIEW,
+};
+
+export function viewFromPath(pathname: string): number | null {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/kitchen') return 2;
+  const index = VIEW_PATHS.indexOf(clean as (typeof VIEW_PATHS)[number]);
+  return index === -1 ? null : index;
+}
+
+export function viewFromQuery(value: string | null): number | null {
+  if (value === null) return null;
+  return QUERY_VIEWS[value.trim().toLowerCase()] ?? null;
+}
+
+export function pathForView(view: number): string {
+  return VIEW_PATHS[view] ?? VIEW_PATHS[HOME_VIEW];
+}

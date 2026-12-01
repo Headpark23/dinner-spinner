@@ -73,6 +73,7 @@ import type { CupboardItem } from '../types';
 import { missingCost, costPerHead, costLimitValue, type CostLimit } from '../utils/cost';
 import { repairImportedMeal } from '../utils/recipeImport';
 import { buildReels, reelExtras, type ComboMode } from '../utils/reelParts';
+import { HOME_VIEW, pathForView, viewFromPath, viewFromQuery } from '../utils/navigation';
 
 interface DinnerContextType {
   // Machine State
@@ -342,15 +343,6 @@ const DinnerContext = createContext<DinnerContextType | null>(null);
 
 const STORAGE_KEY = 'dinner_spinner_state_v1';
 
-// Indexed by view id: Dinner, Takeaway, Fridge, Cook, History, Recipes, Shopping, More.
-const VIEW_PATHS = ['/', '/takeaway', '/fridge', '/tonight', '/stats', '/recipes', '/shopping', '/more'];
-const viewFromPath = (pathname: string): number | null => {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/kitchen') return 2; // the old name for the fridge
-  const i = VIEW_PATHS.indexOf(clean);
-  return i === -1 ? null : i;
-};
-
 // A built plate needs a concrete time and effort even when the filters say "any".
 const comboTime = (t: TimeFilter): TimeStake => (t === 'any' ? '30m' : t);
 const comboEffort = (e: EffortFilter): EffortLevel => (e === 'any' ? 'standard' : e);
@@ -529,29 +521,23 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     loadStored('reverse_timers', [])
   );
 
-  // Navigation View (0: Dinner, 1: Takeaway, 2: Fridge, 3: Vote/Cook, 4: History, 5: Recipes, 6: Shopping, 7: More).
+  // Navigation View (0: Spinner, 1: Takeaway, 2: Fridge, 3: Vote/Cook, 4: History,
+  // 5: Recipes, 6: Shopping, 7: More, 8: Home).
   // Each view has a real URL, so the browser Back button and shared links work.
   const [activeView, setActiveViewState] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       const fromPath = viewFromPath(window.location.pathname);
       if (fromPath !== null) return fromPath;
-      const v = new URLSearchParams(window.location.search).get('view');
-      if (v === '0' || v === 'spinner' || v === 'machine') return 0;
-      if (v === '1' || v === 'takeaway') return 1;
-      if (v === '2' || v === 'pantry' || v === 'kitchen') return 2;
-      if (v === '3' || v === 'vote' || v === 'voting' || v === 'tonight') return 3;
-      if (v === '4' || v === 'stats' || v === 'scorecard') return 4;
-      if (v === '5' || v === 'recipes') return 5;
-      if (v === '6' || v === 'shopping') return 6;
-      if (v === '7' || v === 'more') return 7;
+      const fromQuery = viewFromQuery(new URLSearchParams(window.location.search).get('view'));
+      if (fromQuery !== null) return fromQuery;
     }
-    return 0;
+    return HOME_VIEW;
   });
 
   const setActiveView = useCallback((view: number) => {
     setActiveViewState(view);
     if (typeof window === 'undefined') return;
-    const path = VIEW_PATHS[view] ?? '/';
+    const path = pathForView(view);
     if (window.location.pathname !== path) {
       try {
         window.history.pushState({ view }, '', path);
@@ -565,7 +551,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const onPop = () => {
       const v = viewFromPath(window.location.pathname);
-      setActiveViewState(v ?? 0);
+      setActiveViewState(v ?? HOME_VIEW);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);

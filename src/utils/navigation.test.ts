@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const loadNavigation = async (): Promise<any> => import('./navigation').catch(() => ({}));
+
+test('root opens Home while the spinner and every existing feature keep a stable path', async () => {
+  const nav = await loadNavigation();
+  assert.equal(nav.HOME_VIEW, 8);
+  assert.equal(nav.viewFromPath('/'), 8);
+  assert.equal(nav.viewFromPath('/spinner'), 0);
+  assert.equal(nav.viewFromPath('/takeaway'), 1);
+  assert.equal(nav.viewFromPath('/fridge'), 2);
+  assert.equal(nav.viewFromPath('/tonight'), 3);
+  assert.equal(nav.viewFromPath('/stats'), 4);
+  assert.equal(nav.viewFromPath('/recipes'), 5);
+  assert.equal(nav.viewFromPath('/shopping'), 6);
+  assert.equal(nav.viewFromPath('/more'), 7);
+});
+
+test('legacy kitchen links and trailing slashes continue to resolve', async () => {
+  const nav = await loadNavigation();
+  assert.equal(nav.viewFromPath('/kitchen'), 2);
+  assert.equal(nav.viewFromPath('/spinner///'), 0);
+  assert.equal(nav.viewFromPath('/recipes/'), 5);
+});
+
+test('unknown paths can fall back to Home without stealing recognised query aliases', async () => {
+  const nav = await loadNavigation();
+  assert.equal(nav.viewFromPath('/not-a-real-view'), null);
+  assert.equal(nav.viewFromPath('/not-a-real-view') ?? nav.HOME_VIEW, 8);
+  assert.equal(nav.viewFromQuery('spinner'), 0);
+  assert.equal(nav.viewFromQuery('machine'), 0);
+  assert.equal(nav.viewFromQuery('0'), 0);
+  assert.equal(nav.viewFromQuery('home'), 8);
+  assert.equal(nav.viewFromQuery('8'), 8);
+  assert.equal(nav.viewFromQuery('unknown'), null);
+  assert.equal(nav.viewFromQuery(null), null);
+});
+
+test('path generation sends Home and Spinner to distinct canonical URLs', async () => {
+  const nav = await loadNavigation();
+  assert.equal(nav.pathForView(8), '/');
+  assert.equal(nav.pathForView(0), '/spinner');
+  assert.equal(nav.pathForView(5), '/recipes');
+  assert.equal(nav.pathForView(999), '/');
+});
