@@ -55,3 +55,8 @@ export function viewFromQuery(value: string | null): number | null {
 export function pathForView(view: number): string {
   return VIEW_PATHS[view] ?? VIEW_PATHS[HOME_VIEW];
 }
+
+/** Keep the photographic Home visible; begin first-run setup only when Spin is chosen. */
+export function shouldShowWelcomeSheet(view: number, onboarded: boolean): boolean {
+  return !onboarded && view === 0;
+}

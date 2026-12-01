@@ -29,6 +29,7 @@ import { resolveMealPhoto } from './data/photos';
 import { Card, FreshDot, Switch, cx } from './components/ui';
 import { ArrowRight, Check, ChevronLeft, Clock, Flame } from 'lucide-react';
 import { showBottomNavigation, showGlobalStatusChrome, showTonightPanel } from './utils/appShell';
+import { shouldShowWelcomeSheet } from './utils/navigation';
 
 /** Desktop companion column: editorial "Tonight at a Glance" kitchen board. */
 const TonightPanel: React.FC = () => {
@@ -208,7 +209,7 @@ const BackToMore: React.FC = () => {
 };
 
 const MainCabinet: React.FC = () => {
-  const { activeView } = useDinner();
+  const { activeView, onboarded } = useDinner();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [isFamilyOpen, setIsFamilyOpen] = useState(false);
@@ -285,7 +286,7 @@ const MainCabinet: React.FC = () => {
       />
       <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
       <RulesModal isOpen={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
-      <WelcomeSheet />
+      {shouldShowWelcomeSheet(activeView, onboarded) && <WelcomeSheet />}
       <JoinSheet />
     </div>
   );

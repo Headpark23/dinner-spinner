@@ -44,3 +44,11 @@ test('path generation sends Home and Spinner to distinct canonical URLs', async 
   assert.equal(nav.pathForView(5), '/recipes');
   assert.equal(nav.pathForView(999), '/');
 });
+
+test('first-time onboarding waits until the guest chooses the spinner', async () => {
+  const nav = await loadNavigation();
+  assert.equal(nav.shouldShowWelcomeSheet(8, false), false, 'Home stays visible for a first-time visitor');
+  assert.equal(nav.shouldShowWelcomeSheet(0, false), true, 'Spinner starts the guided setup');
+  assert.equal(nav.shouldShowWelcomeSheet(0, true), false, 'Returning visitors are not interrupted');
+  assert.equal(nav.shouldShowWelcomeSheet(5, false), false, 'Feature shortcuts are not covered by setup');
+});
