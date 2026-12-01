@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Phones with room to spare (most modern handsets); small phones like the iPhone SE stay compact. */
+@custom-variant tall (@media (min-height: 760px));
+
 /* Fonts are served from this app (no third-party requests). Both are SIL OFL licensed. */
 @font-face {
   font-family: "Fraunces";
