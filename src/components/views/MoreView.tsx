@@ -1,6 +1,7 @@
 import React from 'react';
 import { VoteNotificationsCard } from '../VoteNotifications';
-import { Bike, BarChart3, UsersRound, HardDriveDownload, CircleHelp, Volume2, VolumeX, ChevronRight, Leaf, Crown, Shield } from 'lucide-react';
+import { Bike, BarChart3, UsersRound, HardDriveDownload, CircleHelp, Volume2, VolumeX, ChevronRight, Leaf, Crown, Shield, TreePine } from 'lucide-react';
+import { isChristmasSeason } from '../../utils/christmas';
 import { useDinner } from '../../context/DinnerContext';
 import { useBilling } from '../../utils/useBilling';
 import { Card, PageHeader, cx } from '../ui';
@@ -24,12 +25,14 @@ export const MoreView: React.FC<{
   onOpenFamily: () => void;
   onOpenPro?: () => void;
   onOpenPrivacy?: () => void;
+  onOpenChristmas?: () => void;
 }> = ({
   onOpenProfile,
   onOpenRules,
   onOpenFamily,
   onOpenPro = () => {},
   onOpenPrivacy = () => {},
+  onOpenChristmas,
 }) => {
   const {
     setActiveView,
@@ -65,7 +68,23 @@ export const MoreView: React.FC<{
         ? 'Unlimited AI scans, AI Chef Studio, family sync & Week Planner.'
         : '£2.99/mo, £24.99/yr, or £39.99 Lifetime — one plan covers the whole family.';
 
+  const christmasRow: Row[] =
+    onOpenChristmas && isChristmasSeason()
+      ? [
+          {
+            key: 'christmas',
+            icon: <TreePine className="h-5 w-5" />,
+            iconTone: 'bg-tomato-soft text-tomato',
+            title: 'Christmas dinner planner',
+            body: 'Say what you’re having and when you’ll eat. Every step timed so it all lands together.',
+            onClick: onOpenChristmas,
+            flag: 'December',
+          },
+        ]
+      : [];
+
   const rows: Row[] = [
+    ...christmasRow,
     {
       key: 'pro',
       icon: <Crown className="h-5 w-5" />,
