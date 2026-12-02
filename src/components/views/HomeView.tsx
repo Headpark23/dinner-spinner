@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Vote } from 'lucide-react';
+import { ArrowRight, CheckCircle2, TreePine, Vote } from 'lucide-react';
+import { isChristmasSeason } from '../../utils/christmas';
 import { useDinner } from '../../context/DinnerContext';
 import { CupboardSheet } from '../CupboardSheet';
 import { MealKitDealsCard } from '../DealsStrip';
@@ -79,7 +80,7 @@ const PhotoAction: React.FC<{
   );
 };
 
-export const HomeView: React.FC = () => {
+export const HomeView: React.FC<{ onOpenChristmas?: () => void }> = ({ onOpenChristmas }) => {
   const { setActiveView, agreedMeal, proposedMeal, shoppingList, pantry } = useDinner();
   const [chefOpen, setChefOpen] = useState(false);
   const [boxesOpen, setBoxesOpen] = useState(false);
@@ -118,6 +119,21 @@ export const HomeView: React.FC = () => {
         </h1>
         <p className="mt-1 text-[13.5px] leading-snug text-ink-2">Spin, vote, cook and shop, all in one place.</p>
       </section>
+
+      {onOpenChristmas && isChristmasSeason() && (
+        <button
+          type="button"
+          onClick={onOpenChristmas}
+          className="flex w-full items-center gap-2.5 rounded-2xl border border-tomato/25 bg-tomato-soft/70 px-3 py-2 text-left transition-colors hover:border-tomato/45"
+        >
+          <TreePine className="h-5 w-5 shrink-0 text-tomato" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
+            <span className="font-semibold">Plan Christmas dinner</span>
+            <span className="text-ink-2"> · every step timed</span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-tomato" aria-hidden="true" />
+        </button>
+      )}
 
       <PhotoAction
         action={spin}

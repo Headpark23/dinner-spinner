@@ -25,8 +25,10 @@ import {
   Clock,
   ChefHat,
   Utensils,
+  TreePine,
 } from 'lucide-react';
 import { PlannerSheet } from '../PlannerSheet';
+import { isChristmasSeason } from '../../utils/christmas';
 import { DinnerSteps } from '../DinnerSteps';
 import { FamilyPrompt } from '../FamilyPrompt';
 import { CupboardSheet } from '../CupboardSheet';
@@ -63,7 +65,7 @@ export const openWorldKitchen = () => {
   }
 };
 
-export const MachineView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFamily }) => {
+export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?: () => void }> = ({ onOpenFamily, onOpenChristmas }) => {
   const {
     mode,
     setMode,
@@ -503,6 +505,24 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFam
           })}
         </div>
       </Card>
+
+      {/* December special: Christmas dinner timings */}
+      {onOpenChristmas && isChristmasSeason() && (
+        <button
+          type="button"
+          onClick={onOpenChristmas}
+          className="editorial-card flex w-full items-center gap-3 rounded-[20px] border border-tomato/25 bg-gradient-to-r from-card via-card to-tomato-soft/60 px-3.5 py-3 text-left transition-all hover:border-tomato/45"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tomato-soft text-tomato ring-1 ring-tomato/20">
+            <TreePine className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[16.5px] leading-tight font-semibold text-ink">Plan Christmas dinner</span>
+            <span className="mt-0.5 block text-[12px] leading-snug text-ink-2">Pick your time, get every step timed to the minute</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-3" />
+        </button>
+      )}
 
       {/* Plan the week */}
       <button

@@ -25,6 +25,7 @@ import { VoteNewsBanner } from './components/VoteNotifications';
 import { FamilySheet } from './components/FamilySheet';
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import { PrivacyModal } from './components/PrivacyModal';
+import { ChristmasSheet } from './components/ChristmasSheet';
 import { resolveMealPhoto } from './data/photos';
 import { Card, FreshDot, Switch, cx } from './components/ui';
 import { ArrowRight, Check, ChevronLeft, Clock, Flame } from 'lucide-react';
@@ -219,6 +220,7 @@ const MainCabinet: React.FC = () => {
   const [isFamilyOpen, setIsFamilyOpen] = useState(false);
   const [isProOpen, setIsProOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isChristmasOpen, setIsChristmasOpen] = useState(false);
 
   const stage = useDinnerStage();
   useEffect(() => {
@@ -241,12 +243,12 @@ const MainCabinet: React.FC = () => {
             </>
           )}
           <div key={activeView} className="fade-up">
-            {activeView === 8 && <HomeView />}
+            {activeView === 8 && <HomeView onOpenChristmas={() => setIsChristmasOpen(true)} />}
             {(activeView === 0 || activeView === 3) && (
               <div className="space-y-4">
                 {activeView === 3 && <DinnerSteps />}
                 <InProgressBanner />
-                {activeView === 0 ? <MachineView onOpenFamily={() => setIsFamilyOpen(true)} /> : <VotingView />}
+                {activeView === 0 ? <MachineView onOpenFamily={() => setIsFamilyOpen(true)} onOpenChristmas={() => setIsChristmasOpen(true)} /> : <VotingView />}
               </div>
             )}
             {activeView === 1 && (
@@ -271,6 +273,7 @@ const MainCabinet: React.FC = () => {
                 onOpenFamily={() => setIsFamilyOpen(true)}
                 onOpenPro={() => setIsProOpen(true)}
                 onOpenPrivacy={() => setIsPrivacyOpen(true)}
+                onOpenChristmas={() => setIsChristmasOpen(true)}
               />
             )}
           </div>
@@ -289,6 +292,7 @@ const MainCabinet: React.FC = () => {
         onOpenFamily={() => setIsFamilyOpen(true)}
       />
       <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
+      <ChristmasSheet isOpen={isChristmasOpen} onClose={() => setIsChristmasOpen(false)} />
       <RulesModal isOpen={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
       {shouldShowWelcomeSheet(activeView, onboarded) && <WelcomeSheet />}
       <JoinSheet />
