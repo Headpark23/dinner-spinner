@@ -67,12 +67,15 @@ import { leftoverFridgeItem, MAX_LEFTOVER_PORTIONS, withDueFreshness, toDateOnly
 import { DietMode, isDietMode, effectiveRestrictions, cleanPersonPrefs } from '../utils/memberDiets';
 import { showStepNotification } from '../utils/stepAlerts';
 import { pushIsOn, syncPush } from '../utils/push';
+import { votesNeeded } from '../utils/votes';
 import { useSharedListsSync } from './useMirrorSync';
 import { guessShelf, newCupboardId, stockedCupboardNames } from '../utils/storeCupboard';
 import type { CupboardItem } from '../types';
 import { missingCost, costPerHead, costLimitValue, type CostLimit } from '../utils/cost';
 import { repairImportedMeal } from '../utils/recipeImport';
 import { buildReels, reelExtras, type ComboMode } from '../utils/reelParts';
+import { HOME_VIEW, pathForView, viewFromPath, viewFromQuery } from '../utils/navigation';
+import { nudgeCombo, selectCombo } from '../utils/comboSelection';
 
 interface DinnerContextType {
   // Machine State
@@ -94,6 +97,8 @@ interface DinnerContextType {
   restrictions: { diets: DietId[]; avoid: string[] };
   costRule: { limit: number; of: (m: Meal) => number };
   costRelaxed: boolean;
+  /** Why the latest component-reel result exceeded the selected budget, if it did. */
+  comboCostNotice: 'relaxed' | 'holds-blocked' | null;
   effort: EffortFilter;
   setEffort: (e: EffortFilter) => void;
   clearoutActive: boolean;
@@ -191,9 +196,19 @@ interface DinnerContextType {
 
   // Voting Booth & Household Members
   proposedMeal: Meal | null;
+  /**
+   * Puts a dish to the vote. In a family group this sends it to everyone's phones straight away
+   * (see `voteSend` for how that went); without one, the household votes on this phone.
+   */
   sendToVote: (meal: Meal) => void;
-  /** Drops the dish being voted on (and any shared vote for it) and goes back to the home screen. */
-  cancelVote: () => Promise<void>;
+  /** What the "send to vote" buttons say: "Send to family vote" in a family group, else "Vote on this phone". */
+  voteLabel: string;
+  /** How the last "Send to family vote" went, for the dish on the vote screen. */
+  voteSend: { mealId: string; state: 'sending' | 'sent' | 'failed'; message?: string } | null;
+  /** Tries sending the dish on the vote screen to the family again after a failure. */
+  retrySendToVote: () => void;
+  /** Cancels the vote for everyone (the other phones are told) and goes back to the home screen. */
+  cancelVote: () => Promise<{ ok: boolean; message?: string }>;
   householdMembers: HouseholdMember[];
   addHouseholdMember: (name: string, avatar: string) => void;
   removeHouseholdMember: (id: string) => void;
@@ -342,15 +357,6 @@ const DinnerContext = createContext<DinnerContextType | null>(null);
 
 const STORAGE_KEY = 'dinner_spinner_state_v1';
 
-// Indexed by view id: Dinner, Takeaway, Fridge, Cook, History, Recipes, Shopping, More.
-const VIEW_PATHS = ['/', '/takeaway', '/fridge', '/tonight', '/stats', '/recipes', '/shopping', '/more'];
-const viewFromPath = (pathname: string): number | null => {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/kitchen') return 2; // the old name for the fridge
-  const i = VIEW_PATHS.indexOf(clean);
-  return i === -1 ? null : i;
-};
-
 // A built plate needs a concrete time and effort even when the filters say "any".
 const comboTime = (t: TimeFilter): TimeStake => (t === 'any' ? '30m' : t);
 const comboEffort = (e: EffortFilter): EffortLevel => (e === 'any' ? 'standard' : e);
@@ -471,14 +477,24 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     return 'single';
   });
-  const [timeStake, setTimeStake] = useState<TimeFilter>('any');
-  const [effort, setEffort] = useState<EffortFilter>('any');
+  const [comboCostNotice, setComboCostNotice] = useState<'relaxed' | 'holds-blocked' | null>(null);
+  const [timeStake, setTimeStakeState] = useState<TimeFilter>('any');
+  const setTimeStake = (next: TimeFilter) => {
+    setTimeStakeState(next);
+    setComboCostNotice(null);
+  };
+  const [effort, setEffortState] = useState<EffortFilter>('any');
+  const setEffort = (next: EffortFilter) => {
+    setEffortState(next);
+    setComboCostNotice(null);
+  };
   const [costLimit, setCostLimitState] = useState<CostLimit>(() => {
     const saved = loadStored<string>('cost', 'any');
     return saved === 'free' || saved === '5' || saved === '10' ? saved : 'any';
   });
   const setCostLimit = (c: CostLimit) => {
     setCostLimitState(c);
+    setComboCostNotice(null);
     localStorage.setItem(`${STORAGE_KEY}_cost`, JSON.stringify(c));
   };
   const [clearoutActive, setClearoutActive] = useState<boolean>(false);
@@ -529,29 +545,23 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     loadStored('reverse_timers', [])
   );
 
-  // Navigation View (0: Dinner, 1: Takeaway, 2: Fridge, 3: Vote/Cook, 4: History, 5: Recipes, 6: Shopping, 7: More).
+  // Navigation View (0: Spinner, 1: Takeaway, 2: Fridge, 3: Vote/Cook, 4: History,
+  // 5: Recipes, 6: Shopping, 7: More, 8: Home).
   // Each view has a real URL, so the browser Back button and shared links work.
   const [activeView, setActiveViewState] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       const fromPath = viewFromPath(window.location.pathname);
       if (fromPath !== null) return fromPath;
-      const v = new URLSearchParams(window.location.search).get('view');
-      if (v === '0' || v === 'spinner' || v === 'machine') return 0;
-      if (v === '1' || v === 'takeaway') return 1;
-      if (v === '2' || v === 'pantry' || v === 'kitchen') return 2;
-      if (v === '3' || v === 'vote' || v === 'voting' || v === 'tonight') return 3;
-      if (v === '4' || v === 'stats' || v === 'scorecard') return 4;
-      if (v === '5' || v === 'recipes') return 5;
-      if (v === '6' || v === 'shopping') return 6;
-      if (v === '7' || v === 'more') return 7;
+      const fromQuery = viewFromQuery(new URLSearchParams(window.location.search).get('view'));
+      if (fromQuery !== null) return fromQuery;
     }
-    return 0;
+    return HOME_VIEW;
   });
 
   const setActiveView = useCallback((view: number) => {
     setActiveViewState(view);
     if (typeof window === 'undefined') return;
-    const path = VIEW_PATHS[view] ?? '/';
+    const path = pathForView(view);
     if (window.location.pathname !== path) {
       try {
         window.history.pushState({ view }, '', path);
@@ -565,7 +575,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const onPop = () => {
       const v = viewFromPath(window.location.pathname);
-      setActiveViewState(v ?? 0);
+      setActiveViewState(v ?? HOME_VIEW);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -1071,6 +1081,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const setMode = (nextMode: MachineMode) => {
     sound.playHold();
     setModeState(nextMode);
+    setComboCostNotice(null);
     setHeldReels([false, false, false, false]);
     if (nextMode !== 'single') {
       const initial = comboReels[nextMode].map((list) => list[0].label);
@@ -1132,6 +1143,19 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     labels,
     meal: buildComboMeal(m, labels, ...comboLimits(m)),
   });
+  const comboSelectionInput = (m: ComboMode) => {
+    const [comboTimeStake, comboEffortLevel] = comboLimits(m);
+    return {
+      mode: m,
+      reels: comboReels[m],
+      currentLabels: customReelResult,
+      heldReels,
+      limit: costRule.limit,
+      costOf: costRule.of,
+      timeStake: comboTimeStake,
+      effort: comboEffortLevel,
+    };
+  };
   const exactEffortMatchCount = eligibleInfo.exactMatchCount;
   const costRelaxed = !!eligibleInfo.costRelaxed;
 
@@ -1153,14 +1177,10 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setActiveMealResult(meals[nextIndex]);
       }
     } else {
-      const list = comboReels[mode][reelIndex] || comboReels[mode][0];
-      const currentVal = customReelResult[reelIndex];
-      const currentIndex = list.findIndex((i) => i.label === currentVal);
-      const nextReels = [...customReelResult];
-      nextReels[reelIndex] = list[(currentIndex + 1) % list.length].label;
-      const settled = settleReels(mode, nextReels);
-      setCustomReelResult(settled.labels);
-      setActiveMealResult(settled.meal);
+      const result = nudgeCombo({ ...comboSelectionInput(mode), reelIndex });
+      setCustomReelResult(result.labels);
+      setActiveMealResult(result.meal);
+      setComboCostNotice(result.holdsBlockedBudget ? 'holds-blocked' : result.costRelaxed ? 'relaxed' : null);
     }
   };
 
@@ -1183,6 +1203,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       clearInterval(tickInterval);
 
       if (mode === 'single') {
+        setComboCostNotice(null);
         const { pool } = filterEligibleMeals(meals, timeStake, effort, effBanned, effDiets, costRule);
         if (pool.length === 0) {
           // Every dish clashes with the household's diets: show nothing rather than a wrong dish.
@@ -1194,13 +1215,10 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           sound.playWin();
         }
       } else {
-        const newRes = [...customReelResult];
-        comboReels[mode].forEach((list, i) => {
-          if (!heldReels[i]) newRes[i] = list[Math.floor(Math.random() * list.length)].label;
-        });
-        const settled = settleReels(mode, newRes);
-        setCustomReelResult(settled.labels);
-        setActiveMealResult(settled.meal);
+        const result = selectCombo({ ...comboSelectionInput(mode), random: Math.random });
+        setCustomReelResult(result.labels);
+        setActiveMealResult(result.meal);
+        setComboCostNotice(result.holdsBlockedBudget ? 'holds-blocked' : result.costRelaxed ? 'relaxed' : null);
         sound.playReelLock();
         sound.playWin();
       }
@@ -1288,12 +1306,16 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   // Voting Actions
+  const [voteSend, setVoteSend] = useState<{ mealId: string; state: 'sending' | 'sent' | 'failed'; message?: string } | null>(null);
   const sendToVote = (meal: Meal) => {
     setProposedMeal(meal);
     setAgreedMeal(null);
     setCurrentBallot({});
     setActiveVoterIndex(0);
     setActiveView(3);
+    // In a family group the dish goes to everyone's phones at once. Opening a vote that only this
+    // phone knew about looked like "sent" while nobody else was ever asked.
+    if (householdRef.current) void sendToFamily(meal);
   };
 
   const generateReverseTimers = (targetTime: string, meal: Meal) => {
@@ -1325,7 +1347,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     ]);
 
     const yesCount = Object.values(updatedBallot).filter((v) => v === 'yes').length;
-    const majorityThreshold = Math.max(1, Math.ceil(householdMembers.length / 2));
+    const majorityThreshold = votesNeeded(householdMembers.length);
 
     if (instantLock || yesCount >= majorityThreshold) {
       sound.playWin();
@@ -2412,7 +2434,15 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') refreshTonight();
     }, 3000);
-    return () => clearInterval(timer);
+    // Coming back to the app (from a notification, or just switching apps) shows the vote at once.
+    const onShow = () => {
+      if (document.visibilityState === 'visible') refreshTonight();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
   }, [refreshTonight, household]);
 
   const sendLive = async (body: Record<string, unknown>): Promise<{ ok: boolean; message?: string }> => {
@@ -2435,13 +2465,8 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const startLiveVote = async (meal: Meal) => {
     const people = householdMembers.map((m) => m.name);
-    const r = await sendLive({
-      op: 'propose',
-      meal,
-      people,
-      needed: Math.max(1, Math.ceil(people.length / 2)),
-      by: myVoteName(),
-    });
+    // The server counts the sender as a yes and needs a strict majority, so someone else always has a say.
+    const r = await sendLive({ op: 'propose', meal, people, by: myVoteName() });
     if (r.ok) {
       setProposedMeal(meal);
       setAgreedMeal(null);
@@ -2450,16 +2475,32 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     return r;
   };
+  const sendToFamily = async (meal: Meal) => {
+    setVoteSend({ mealId: meal.id, state: 'sending' });
+    const r = await startLiveVote(meal);
+    setVoteSend(r.ok ? { mealId: meal.id, state: 'sent' } : { mealId: meal.id, state: 'failed', message: r.message || 'Couldn’t send the vote.' });
+    return r;
+  };
+  const retrySendToVote = () => {
+    if (proposedMeal) void sendToFamily(proposedMeal);
+  };
   const castLiveVote = (voter: string, vote: 'yes' | 'no') => sendLive({ op: 'vote', voter, vote });
   const decideLive = () => sendLive({ op: 'decide', by: myVoteName() });
   const clearLive = () => sendLive({ op: 'clear' });
-  const cancelVote = async () => {
-    const liveOpen = !!tonight && (tonight.status === 'open' || tonight.status === 'vetoed');
-    if (liveOpen) await clearLive();
+  const cancelVote = async (): Promise<{ ok: boolean; message?: string }> => {
+    if (tonight?.status === 'open' && proposedMeal && tonight.meal?.id === proposedMeal.id) {
+      const r = await sendLive({ op: 'cancel', by: myVoteName() });
+      // Someone else finished it first: the vote card now shows what happened instead.
+      if (!r.ok) return r;
+    } else if (tonight?.status === 'vetoed' || tonight?.status === 'cancelled') {
+      await clearLive();
+    }
+    setVoteSend(null);
     setProposedMeal(null);
     setCurrentBallot({});
     setActiveVoterIndex(0);
     setActiveView(0);
+    return { ok: true };
   };
 
   // ---- Telling this phone what the others did ------------------------------
@@ -2495,12 +2536,14 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let news: { text: string; tone: 'sage' | 'tomato' | 'neutral'; proposal?: boolean } | null = null;
     if (tonight.round !== prev.round) {
       if (tonight.status === 'open' && !isMe(tonight.proposedBy)) {
-        news = { text: `${tonight.proposedBy || 'Someone'} suggests ${dish}. Yes, or veto?`, tone: 'neutral', proposal: true };
+        news = { text: `${tonight.proposedBy || 'Someone'} wants your vote: ${dish}.`, tone: 'neutral', proposal: true };
       }
     } else {
       const newYes = Object.keys(tonight.ballot).filter((p) => tonight.ballot[p] === 'yes' && prev.ballot[p] !== 'yes' && !isMe(p));
       if (tonight.status === 'agreed' && prev.status !== 'agreed') {
         news = { text: `Dinner’s agreed: ${dish}.${newYes.length ? ` ${newYes.join(' and ')} said yes.` : ''}`, tone: 'sage' };
+      } else if (tonight.status === 'cancelled' && prev.status !== 'cancelled' && !isMe(tonight.cancelledBy || '')) {
+        news = { text: `${tonight.cancelledBy || 'Someone'} cancelled the vote on ${dish}.`, tone: 'neutral' };
       } else if (tonight.status === 'vetoed' && prev.status !== 'vetoed' && !isMe(tonight.vetoedBy)) {
         news = { text: `${tonight.vetoedBy} vetoed ${dish}. Spin again for something else.`, tone: 'tomato' };
       } else if (newYes.length) {
@@ -2553,6 +2596,14 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
     setAgreedMeal(null);
     setCurrentBallot({});
+  }, [tonight]);
+
+  // Cancelled on another phone: nothing left to vote on here either.
+  useEffect(() => {
+    if (!tonight || tonight.status !== 'cancelled' || !tonight.meal || agreedMeal) return;
+    const id = tonight.meal.id;
+    setProposedMeal((prev) => (prev && prev.id === id ? null : prev));
+    setVoteSend((prev) => (prev && prev.mealId === id ? null : prev));
   }, [tonight]);
 
   // When the household agrees, every phone lands on the same dinner and timeline.
@@ -2693,6 +2744,7 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         restrictions,
         costRule,
         costRelaxed,
+        comboCostNotice,
 
         consecutiveRejections,
         takeawayOverrideActive,
@@ -2765,6 +2817,9 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         proposedMeal,
         sendToVote,
         cancelVote,
+        voteLabel: household ? 'Send to family vote' : 'Vote on this phone',
+        voteSend,
+        retrySendToVote,
         householdMembers,
         addHouseholdMember,
         removeHouseholdMember,

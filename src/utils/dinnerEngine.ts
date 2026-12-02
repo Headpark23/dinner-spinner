@@ -309,7 +309,7 @@ export function buildComboMeal(
     return {
       id: `sunday_${meat}_${potatoes}_${starSide}`.replace(/\s+/g, '_').toLowerCase(),
       title: `${meat} with ${potatoes} & ${starSide}`,
-      description: `The ultimate Sunday Roast jackpot: ${meat}, golden ${potatoes}, ${starSide}, and ${vegGravy}.`,
+      description: `The ultimate Sunday roast: ${meat}, golden ${potatoes}, ${starSide}, and ${vegGravy}.`,
       cuisine: 'British',
       timeStake: 'all-day',
       effort: 'chef-mode',
@@ -335,7 +335,7 @@ export function buildComboMeal(
       isFavorite: false,
       lastCookedDate: null,
       cookCount: 0,
-      tags: ['Sunday Jackpot', '4-Reel Custom Roast', 'British Heritage'],
+      tags: ['Sunday Roast', '4-Reel Custom Roast', 'British Heritage'],
       servings: 4,
     };
   }

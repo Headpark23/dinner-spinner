@@ -3,6 +3,7 @@ import { RecipeSheet } from '../RecipeSheet';
 import { resolveMealPhoto } from '../../data/photos';
 import { useDinner } from '../../context/DinnerContext';
 import { ReelWindow } from '../ReelWindow';
+import { PreSpinControls } from '../PreSpinControls';
 import { TimeFilter, EffortFilter, MachineMode } from '../../types';
 import {
   Heart,
@@ -78,6 +79,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
     spin,
     activeMealResult,
     sendToVote,
+    voteLabel,
     pantry,
     toggleFavoriteMeal,
     getMealPantryMatch,
@@ -92,6 +94,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
     costLimit,
     setCostLimit,
     costRelaxed,
+    comboCostNotice,
     cupboard,
     weekPlan,
     meals,
@@ -161,7 +164,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
             <SlidersHorizontal className="h-3.5 w-3.5 text-tomato" strokeWidth={2} />
             <span>
               {timeStake === 'any' || timeStake === 'all-day' ? 'Any time' : timeLabel(timeStake)}
-              {mode === 'single' && costLimit !== 'any' ? ` · ${costLimit === 'free' ? 'Free' : '£' + costLimit}` : ''}
+              {costLimit !== 'any' ? ` · ${costLimit === 'free' ? 'Free' : '£' + costLimit}` : ''}
             </span>
           </button>
         )}
@@ -196,7 +199,17 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
         </Notice>
       )}
 
+      <PreSpinControls />
+
       <ReelWindow onSpin={spin} />
+
+      {mode !== 'single' && comboCostNotice && (
+        <Notice tone={comboCostNotice === 'holds-blocked' ? 'tomato' : 'neutral'}>
+          {comboCostNotice === 'holds-blocked'
+            ? 'Those held reels put every plate over your budget, so this is the closest match. Release a hold or raise the budget before the next Start.'
+            : 'No plate fits that budget, so this is the lowest-cost combination available. Raise the budget to widen the next spin.'}
+        </Notice>
+      )}
 
       {useUpOn && (
         <p className="-mt-1 flex items-center justify-center gap-1.5 text-center text-[12.5px] font-medium text-sage">
@@ -325,7 +338,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
                 </Button>
                 <Button variant="primary" onClick={() => sendToVote(activeMealResult)}>
                   <ThumbsUp className="h-4 w-4" />
-                  Put to the vote
+                  {voteLabel}
                 </Button>
               </div>
               <button
@@ -646,8 +659,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
               ]}
             />
           </div>
-          {mode === 'single' && (
-            <div className="space-y-2">
+          <div className="space-y-2">
               <p className="text-[14px] font-semibold">How much to spend?</p>
               <p className="-mt-1 text-[12px] text-ink-2">
                 What you would have to buy, a rough guess. “Free” is what is already in the fridge, tins and staples, give or take £2.
@@ -671,8 +683,7 @@ export const MachineView: React.FC<{ onOpenFamily?: () => void; onOpenChristmas?
                 ]}
               />
               {costLimit === 'free' && <p className="text-[12px] text-ink-3">Free means cooking from what we have, with at most about £2 of small top-ups.</p>}
-            </div>
-          )}
+          </div>
           {redItems.length > 0 && mode === 'single' && (
             <div className="rounded-2xl border border-line bg-card px-3.5 py-3">
               <Switch

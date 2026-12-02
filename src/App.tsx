@@ -13,6 +13,7 @@ import { PantryView } from './components/views/PantryView';
 import { VotingView } from './components/views/VotingView';
 import { ScorecardView } from './components/views/ScorecardView';
 import { MoreView } from './components/views/MoreView';
+import { HomeView } from './components/views/HomeView';
 import { UpdateNotice } from './components/InstallUpdate';
 import { MilestoneToast } from './components/MilestoneToast';
 import { DinnerSteps, InProgressBanner, useDinnerStage } from './components/DinnerSteps';
@@ -28,6 +29,8 @@ import { ChristmasSheet } from './components/ChristmasSheet';
 import { resolveMealPhoto } from './data/photos';
 import { Card, FreshDot, Switch, cx } from './components/ui';
 import { ArrowRight, Check, ChevronLeft, Clock, Flame } from 'lucide-react';
+import { showBottomNavigation, showGlobalStatusChrome, showTonightPanel } from './utils/appShell';
+import { shouldShowWelcomeSheet } from './utils/navigation';
 
 /** Desktop companion column: editorial "Tonight at a Glance" kitchen board. */
 const TonightPanel: React.FC = () => {
@@ -41,6 +44,8 @@ const TonightPanel: React.FC = () => {
     householdMembers,
     clearoutActive,
     setClearoutActive,
+    tonight,
+    householdCode,
   } = useDinner();
 
   const redItems = pantry.filter((p) => p.freshness === 'red');
@@ -99,7 +104,9 @@ const TonightPanel: React.FC = () => {
               </>
             ) : proposedMeal ? (
               <>
-                <p className="eyebrow text-saffron">Vote in progress</p>
+                <p className="eyebrow text-saffron">
+                  {tonight?.status === 'open' && tonight.meal?.id === proposedMeal.id ? 'Family vote open' : householdCode ? 'Not sent to the family yet' : 'Voting on this phone'}
+                </p>
                 <p className="mt-0.5 font-display text-[20px] font-semibold leading-snug">{proposedMeal.title}</p>
                 <button
                   onClick={() => setActiveView(3)}
@@ -207,7 +214,7 @@ const BackToMore: React.FC = () => {
 };
 
 const MainCabinet: React.FC = () => {
-  const { activeView } = useDinner();
+  const { activeView, onboarded } = useDinner();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [isFamilyOpen, setIsFamilyOpen] = useState(false);
@@ -226,12 +233,17 @@ const MainCabinet: React.FC = () => {
         <CabinetHeader onOpenRules={() => setIsRulesOpen(true)} />
 
         <main id="main" className="flex-1 px-4 pt-5 pb-8">
-          <UpdateNotice />
-          <MilestoneToast />
-          <JoinedBanner />
-          <LiveVoteBanner />
-          <VoteNewsBanner />
+          {showGlobalStatusChrome(activeView) && (
+            <>
+              <UpdateNotice />
+              <MilestoneToast />
+              <JoinedBanner />
+              <LiveVoteBanner />
+              <VoteNewsBanner />
+            </>
+          )}
           <div key={activeView} className="fade-up">
+            {activeView === 8 && <HomeView onOpenChristmas={() => setIsChristmasOpen(true)} />}
             {(activeView === 0 || activeView === 3) && (
               <div className="space-y-4">
                 {activeView === 3 && <DinnerSteps />}
@@ -267,10 +279,10 @@ const MainCabinet: React.FC = () => {
           </div>
         </main>
 
-        <ArcadeNavBar />
+        {showBottomNavigation(activeView) && <ArcadeNavBar />}
       </div>
 
-      <TonightPanel />
+      {showTonightPanel(activeView) && <TonightPanel />}
 
       <ProfileSyncModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <FamilySheet isOpen={isFamilyOpen} onClose={() => setIsFamilyOpen(false)} />
@@ -282,7 +294,7 @@ const MainCabinet: React.FC = () => {
       <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
       <ChristmasSheet isOpen={isChristmasOpen} onClose={() => setIsChristmasOpen(false)} />
       <RulesModal isOpen={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
-      <WelcomeSheet />
+      {shouldShowWelcomeSheet(activeView, onboarded) && <WelcomeSheet />}
       <JoinSheet />
     </div>
   );

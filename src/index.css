@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Phones with room to spare (most modern handsets); small phones like the iPhone SE stay compact. */
+@custom-variant tall (@media (min-height: 760px));
+
 /* Fonts are served from this app (no third-party requests). Both are SIL OFL licensed. */
 @font-face {
   font-family: "Fraunces";
@@ -220,6 +223,94 @@ body {
     inset 0 1px 0 rgba(255, 240, 210, 0.08),
     inset 0 22px 28px -12px rgba(0, 0, 0, 0.82),
     inset 0 -22px 28px -12px rgba(0, 0, 0, 0.82);
+}
+
+/* Painted British-pub fruit machine: green timber, brass trim, cream controls. */
+.pub-machine {
+  background:
+    radial-gradient(circle at 18% 4%, rgba(255, 244, 215, 0.1), transparent 28%),
+    linear-gradient(145deg, #214d3c 0%, #123a2d 48%, #0d2d24 100%);
+  border: 1px solid rgba(211, 171, 96, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 222, 0.16),
+    inset 0 -7px 16px rgba(4, 20, 15, 0.36),
+    0 20px 42px -18px rgba(21, 18, 12, 0.72),
+    0 6px 14px -7px rgba(21, 18, 12, 0.46);
+}
+
+.pub-machine-marquee {
+  background:
+    linear-gradient(180deg, rgba(255, 246, 218, 0.07), transparent 42%),
+    linear-gradient(140deg, #153c30, #0b2a22);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 247, 224, 0.06),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.28),
+    0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.pub-machine-bulb {
+  background: radial-gradient(circle at 36% 32%, #fff8da 0 17%, #e5be70 32%, #9f712e 74%, #5c3a14 100%);
+  box-shadow: 0 0 5px rgba(229, 190, 112, 0.58), inset 0 0 1px #fff8da;
+}
+
+.pub-machine-meter {
+  background: linear-gradient(180deg, rgba(6, 28, 21, 0.72), rgba(5, 21, 17, 0.9));
+  border: 1px solid rgba(211, 171, 96, 0.28);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.48);
+}
+
+.pub-reel-window {
+  background: linear-gradient(180deg, #090e0c 0%, #16251f 42%, #101b17 64%, #070b09 100%);
+  box-shadow:
+    inset 0 23px 30px -17px rgba(0, 0, 0, 0.9),
+    inset 0 -23px 30px -17px rgba(0, 0, 0, 0.92),
+    0 5px 12px rgba(0, 0, 0, 0.28);
+}
+
+.pub-reel-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -4px 8px rgba(105, 72, 30, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.pub-control-deck {
+  background:
+    linear-gradient(180deg, rgba(255, 244, 218, 0.06), transparent 34%),
+    linear-gradient(145deg, #173f32, #0a2a21);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 218, 0.08), inset 0 -4px 9px rgba(0, 0, 0, 0.3);
+}
+
+.pub-deck-button {
+  color: #f5e3bf;
+  background: linear-gradient(180deg, rgba(255, 246, 218, 0.12), rgba(255, 246, 218, 0.055));
+  border: 1px solid rgba(211, 171, 96, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+.pub-deck-button:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 246, 218, 0.18), rgba(255, 246, 218, 0.09));
+}
+
+.pub-start-button {
+  background: linear-gradient(180deg, #fff8e7 0%, #f2dfb9 70%, #dcc18c 100%);
+  border: 1px solid #f7dfa9;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -4px 0 rgba(128, 88, 35, 0.2),
+    0 5px 0 #8d6734,
+    0 8px 13px rgba(0, 0, 0, 0.34);
+  transform: translateY(-2px);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+.pub-start-button:hover:not(:disabled) {
+  filter: brightness(1.035);
+}
+.pub-start-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 4px rgba(106, 72, 30, 0.25),
+    0 1px 0 #8d6734,
+    0 3px 7px rgba(0, 0, 0, 0.26);
 }
 
 .reel-glass-sheen {
