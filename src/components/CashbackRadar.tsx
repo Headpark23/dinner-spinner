@@ -11,7 +11,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { getPlatformConfig } from '../config/affiliateConfig.js';
+import { getPlatformConfig, getPlatformLinkProps } from '../config/affiliateConfig.js';
 import {
   formatGBP,
   formatPlatformList,
@@ -156,7 +156,7 @@ export const CashbackOfferSheet: React.FC<{
   const platform = getPlatformConfig(activeOffer.platform);
   const platformName = platform?.name ?? activeOffer.platform;
   const brandColor = platform?.brandColor ?? '#336244';
-  const affiliateUrl = platform?.affiliateUrl ?? '#';
+  const linkProps = getPlatformLinkProps(platform);
   const ctaText = platform?.ctaText ?? `Claim on ${platformName}`;
 
   return (
@@ -259,11 +259,11 @@ export const CashbackOfferSheet: React.FC<{
           </p>
         )}
 
-        {/* Primary affiliate CTA */}
+        {/* Primary affiliate CTA (opens native app if installed, falls back to web URL) */}
         <a
-          href={affiliateUrl}
-          target="_blank"
-          rel="noopener noreferrer sponsored"
+          href={linkProps.href}
+          target={linkProps.target}
+          rel={linkProps.rel}
           className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-[16px] font-bold text-white shadow-[0_6px_18px_-6px_rgba(28,22,17,0.35)] transition-[transform,opacity] duration-150 hover:opacity-95 active:translate-y-px"
           style={{ backgroundColor: brandColor }}
         >
@@ -433,19 +433,22 @@ export const ReceiptChecklistSheet: React.FC<{
           <div className="space-y-2">
             <p className="eyebrow px-1">Open cashback apps</p>
             <div className="grid gap-2">
-              {uniquePlatforms.map((platform) => (
-                <a
-                  key={platform.id}
-                  href={platform.affiliateUrl}
-                  target="_blank"
-                  rel="noopener noreferrer sponsored"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold text-white shadow-xs transition-opacity hover:opacity-95"
-                  style={{ backgroundColor: platform.brandColor }}
-                >
-                  <span>{platform.ctaText}</span>
-                  <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </a>
-              ))}
+              {uniquePlatforms.map((platform) => {
+                const linkProps = getPlatformLinkProps(platform);
+                return (
+                  <a
+                    key={platform.id}
+                    href={linkProps.href}
+                    target={linkProps.target}
+                    rel={linkProps.rel}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold text-white shadow-xs transition-opacity hover:opacity-95"
+                    style={{ backgroundColor: platform.brandColor }}
+                  >
+                    <span>{platform.ctaText}</span>
+                    <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </a>
+                );
+              })}
             </div>
           </div>
         )}
