@@ -1,5 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { CupboardPanel } from '../CupboardPanel';
+import {
+  CashbackItemBadge,
+  CashbackOfferSheet,
+  CashbackSavingsBanner,
+  ReceiptChecklistSheet,
+  ReceiptReminderBar,
+} from '../CashbackRadar';
+import { matchOffersToList, type CashbackOffer } from '../../utils/matchOffersToList.js';
 import { preparePhotoForUpload } from '../../utils/shrinkImage';
 import { splitReceiptItems } from '../../utils/storeCupboard';
 import { useDinner } from '../../context/DinnerContext';
@@ -253,6 +261,10 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
 
   const [copiedShopping, setCopiedShopping] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [cashbackBannerDismissed, setCashbackBannerDismissed] = useState(false);
+  const [activeCashbackItem, setActiveCashbackItem] = useState<{ itemName: string; offers: CashbackOffer[] } | null>(null);
+  const [receiptChecklistOpen, setReceiptChecklistOpen] = useState(false);
+  const cashbackSummary = useMemo(() => matchOffersToList(shoppingList), [shoppingList]);
   const [usedTodayOpen, setUsedTodayOpen] = useState(false);
   const [usedTodayInitial, setUsedTodayInitial] = useState<UsedTodayInitialMeal | null>(null);
   const [aiChefOpen, setAiChefOpen] = useState(false);
@@ -1563,6 +1575,14 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
               </label>
             </div>
 
+            {!cashbackBannerDismissed && cashbackSummary.matchedItems.length > 0 && (
+              <CashbackSavingsBanner
+                totalSavings={cashbackSummary.totalPotentialSavings}
+                matchedCount={cashbackSummary.matchedItems.length}
+                onDismiss={() => setCashbackBannerDismissed(true)}
+              />
+            )}
+
             <form
               className="flex gap-2"
               onSubmit={(e) => {
@@ -1709,60 +1729,75 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                           {group.title} <span className="font-normal text-ink-3 tabular-nums">{group.items.length}</span>
                         </h3>
                         <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
-                          {group.items.map((item) => (
-                            <li key={item.id} className="flex items-center gap-1 pr-1">
-                              <button
-                                role="checkbox"
-                                aria-checked={item.checked}
-                                onClick={() => toggleShoppingItem(item.id)}
-                                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
-                              >
-                                <span
-                                  className={cx(
-                                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
-                                    item.checked ? 'border-sage bg-sage text-white' : 'border-line-strong'
+                          {group.items.map((item) => {
+                            const itemOffers = cashbackSummary.matchesByItemId[item.id];
+                            const bestOffer = itemOffers?.[0];
+                            return (
+                              <li key={item.id} className="flex flex-col">
+                                <div className="flex items-center gap-1 pr-1">
+                                  <button
+                                    role="checkbox"
+                                    aria-checked={item.checked}
+                                    onClick={() => toggleShoppingItem(item.id)}
+                                    className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
+                                  >
+                                    <span
+                                      className={cx(
+                                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
+                                        item.checked ? 'border-sage bg-sage text-white' : 'border-line-strong'
+                                      )}
+                                    >
+                                      {item.checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                                    </span>
+                                    <span
+                                      aria-hidden="true"
+                                      className={cx(
+                                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sunk text-[19px] leading-none',
+                                        item.checked && 'opacity-40 grayscale'
+                                      )}
+                                    >
+                                      {itemIcon(item.name)}
+                                    </span>
+                                    <span className="min-w-0">
+                                      <span className={cx('block line-clamp-2 text-[15px] leading-snug', item.checked && 'text-ink-3 line-through')}>
+                                        {item.name}
+                                      </span>
+                                      <span className="block truncate text-[12px] text-ink-3">
+                                        {item.checked
+                                          ? `Got it${item.checkedBy ? ` · ${item.checkedBy}` : ''}`
+                                          : [item.forMeal && `for ${item.forMeal}`, item.addedBy && `added by ${item.addedBy}`]
+                                              .filter(Boolean)
+                                              .join(' · ')}
+                                      </span>
+                                    </span>
+                                  </button>
+                                  {!item.checked && (
+                                    <a
+                                      href={storeInfo.url(item.name)}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Find ${item.name} at ${storeInfo.label} (opens a new tab)`}
+                                      className="flex h-11 w-11 items-center justify-center rounded-xl text-ink-3 hover:bg-sunk hover:text-ink"
+                                    >
+                                      <ExternalLink className="h-4 w-4" />
+                                    </a>
                                   )}
-                                >
-                                  {item.checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-                                </span>
-                                <span
-                                  aria-hidden="true"
-                                  className={cx(
-                                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sunk text-[19px] leading-none',
-                                    item.checked && 'opacity-40 grayscale'
-                                  )}
-                                >
-                                  {itemIcon(item.name)}
-                                </span>
-                                <span className="min-w-0">
-                                  <span className={cx('block line-clamp-2 text-[15px] leading-snug', item.checked && 'text-ink-3 line-through')}>
-                                    {item.name}
-                                  </span>
-                                  <span className="block truncate text-[12px] text-ink-3">
-                                    {item.checked
-                                      ? `Got it${item.checkedBy ? ` · ${item.checkedBy}` : ''}`
-                                      : [item.forMeal && `for ${item.forMeal}`, item.addedBy && `added by ${item.addedBy}`]
-                                          .filter(Boolean)
-                                          .join(' · ')}
-                                  </span>
-                                </span>
-                              </button>
-                              {!item.checked && (
-                                <a
-                                  href={storeInfo.url(item.name)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  aria-label={`Find ${item.name} at ${storeInfo.label} (opens a new tab)`}
-                                  className="flex h-11 w-11 items-center justify-center rounded-xl text-ink-3 hover:bg-sunk hover:text-ink"
-                                >
-                                  <ExternalLink className="h-4 w-4" />
-                                </a>
-                              )}
-                              <IconButton label={`Remove ${item.name}`} onClick={() => removeShoppingItem(item.id)}>
-                                <X className="h-4 w-4" />
-                              </IconButton>
-                            </li>
-                          ))}
+                                  <IconButton label={`Remove ${item.name}`} onClick={() => removeShoppingItem(item.id)}>
+                                    <X className="h-4 w-4" />
+                                  </IconButton>
+                                </div>
+                                {bestOffer && (
+                                  <div className="pr-3 pb-2.5 pl-12">
+                                    <CashbackItemBadge
+                                      offer={bestOffer}
+                                      extraCount={itemOffers.length - 1}
+                                      onClick={() => setActiveCashbackItem({ itemName: item.name, offers: itemOffers })}
+                                    />
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </section>
                     )
@@ -1813,6 +1848,27 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                 <DeliverySheet isOpen={deliveryOpen} onClose={() => setDeliveryOpen(false)} items={toBuy.map((i) => i.name)} />
               </>
             )}
+            {cashbackSummary.checkedMatchedItems.length > 0 && (
+              <ReceiptReminderBar
+                checkedSavings={cashbackSummary.checkedPotentialSavings}
+                platformNames={cashbackSummary.checkedPlatformNames}
+                onOpen={() => setReceiptChecklistOpen(true)}
+              />
+            )}
+            <CashbackOfferSheet
+              isOpen={!!activeCashbackItem}
+              onClose={() => setActiveCashbackItem(null)}
+              itemName={activeCashbackItem?.itemName ?? ''}
+              offers={activeCashbackItem?.offers ?? []}
+            />
+            <ReceiptChecklistSheet
+              isOpen={receiptChecklistOpen}
+              onClose={() => setReceiptChecklistOpen(false)}
+              checkedMatches={cashbackSummary.checkedMatchedItems}
+              checkedSavings={cashbackSummary.checkedPotentialSavings}
+              platformNames={cashbackSummary.checkedPlatformNames}
+              onSelectOffer={(itemName, offers) => setActiveCashbackItem({ itemName, offers })}
+            />
             {restockSuggestions.length > 0 && (
               <Card className="space-y-3 p-4">
                 <div className="flex items-center justify-between gap-2">

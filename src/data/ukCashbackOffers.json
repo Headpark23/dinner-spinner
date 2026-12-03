@@ -1,0 +1,142 @@
+[
+  {
+    "id": "uk-cb-01",
+    "productName": "Napolina Bronze Die Spaghetti or Penne 500g",
+    "keywords": ["pasta", "spaghetti", "penne", "fusilli", "tagliatelle", "macaroni"],
+    "cashbackAmount": 1.0,
+    "platform": "shopmium",
+    "validSupermarkets": ["Tesco", "Asda", "Sainsbury's", "Morrisons"],
+    "expiryDate": "2027-01-31",
+    "notes": "Must buy 500g pack. Valid on Spaghetti, Penne, or Fusilli varieties."
+  },
+  {
+    "id": "uk-cb-02",
+    "productName": "Mutti Polpa Finely Chopped Tomatoes 400g",
+    "keywords": ["chopped tomatoes", "tinned tomatoes", "tomatoes", "passata"],
+    "cashbackAmount": 0.75,
+    "platform": "shopmium",
+    "validSupermarkets": ["Tesco", "Sainsbury's", "Waitrose", "Ocado"],
+    "expiryDate": "2027-01-18",
+    "notes": "Single 400g tin only. Excludes Tesco Express and Sainsbury's Local."
+  },
+  {
+    "id": "uk-cb-03",
+    "productName": "Cathedral City Mature Cheddar 350g",
+    "keywords": ["cheddar", "cheese", "grated cheese", "mature cheddar"],
+    "cashbackAmount": 1.25,
+    "platform": "checkoutsmart",
+    "validSupermarkets": ["Tesco", "Asda", "Morrisons", "Co-op"],
+    "expiryDate": "2027-01-24",
+    "notes": "Valid on 350g block or grated pack. One claim per receipt."
+  },
+  {
+    "id": "uk-cb-04",
+    "productName": "Filippo Berio Extra Virgin Olive Oil 500ml",
+    "keywords": ["olive oil", "extra virgin olive oil", "cooking oil"],
+    "cashbackAmount": 1.5,
+    "platform": "checkoutsmart",
+    "validSupermarkets": ["Tesco", "Sainsbury's", "Asda", "Waitrose"],
+    "expiryDate": "2027-02-07",
+    "notes": "Must buy 500ml glass bottle. Keep full itemised till receipt."
+  },
+  {
+    "id": "uk-cb-05",
+    "productName": "Fage Total 5% Greek Recipe Natural Yoghurt 450g",
+    "keywords": ["greek yoghurt", "greek yogurt", "yoghurt", "yogurt", "natural yoghurt"],
+    "cashbackAmount": 0.9,
+    "platform": "shopmium",
+    "validSupermarkets": ["Tesco", "Sainsbury's", "Waitrose", "Asda"],
+    "expiryDate": "2027-01-15",
+    "notes": "Valid on 450g tub (0%, 2%, or 5% fat)."
+  },
+  {
+    "id": "uk-cb-06",
+    "productName": "Tilda Pure Basmati Rice 500g",
+    "keywords": ["basmati rice", "rice", "white rice", "jasmine rice"],
+    "cashbackAmount": 0.85,
+    "platform": "checkoutsmart",
+    "validSupermarkets": ["Tesco", "Asda", "Sainsbury's", "Morrisons"],
+    "expiryDate": "2027-01-29",
+    "notes": "Dry 500g pouch or bag. Excludes microwave pouches."
+  },
+  {
+    "id": "uk-cb-07",
+    "productName": "Lurpak Slightly Salted Spreadable Butter 400g",
+    "keywords": ["butter", "salted butter", "unsalted butter", "spreadable"],
+    "cashbackAmount": 1.1,
+    "platform": "jamdoughnut",
+    "validSupermarkets": ["Tesco", "Asda", "Sainsbury's", "Morrisons", "Iceland"],
+    "expiryDate": "2027-02-14",
+    "notes": "Valid when paying with a supermarket gift card or uploading your till receipt."
+  },
+  {
+    "id": "uk-cb-08",
+    "productName": "Oatly Barista Edition Oat Drink 1L",
+    "keywords": ["oat milk", "milk", "oat drink", "plant milk"],
+    "cashbackAmount": 0.7,
+    "platform": "shopmium",
+    "validSupermarkets": ["Tesco", "Sainsbury's", "Waitrose", "Co-op"],
+    "expiryDate": "2027-01-22",
+    "notes": "1L chilled or ambient carton. Must show barcode and receipt."
+  },
+  {
+    "id": "uk-cb-09",
+    "productName": "Patak's Tikka Masala or Rogan Josh Spice Paste 283g",
+    "keywords": ["curry paste", "tikka masala", "rogan josh", "korma", "curry sauce"],
+    "cashbackAmount": 0.8,
+    "platform": "checkoutsmart",
+    "validSupermarkets": ["Tesco", "Asda", "Morrisons", "Sainsbury's"],
+    "expiryDate": "2027-01-27",
+    "notes": "Any 283g glass jar of Patak's spice paste."
+  },
+  {
+    "id": "uk-cb-10",
+    "productName": "Heck 97% Pork Sausages 400g (6 Pack)",
+    "keywords": ["sausages", "pork sausages", "sausage", "bangers"],
+    "cashbackAmount": 1.2,
+    "platform": "shopmium",
+    "validSupermarkets": ["Tesco", "Asda", "Sainsbury's", "Morrisons"],
+    "expiryDate": "2027-01-19",
+    "notes": "Must buy 400g 6-pack from the chilled meat aisle."
+  },
+  {
+    "id": "uk-cb-11",
+    "productName": "Old El Paso Soft Flour Tortillas 8 Pack",
+    "keywords": ["tortilla", "tortillas", "wraps", "fajita"],
+    "cashbackAmount": 0.65,
+    "platform": "jamdoughnut",
+    "validSupermarkets": ["Tesco", "Asda", "Sainsbury's", "Morrisons"],
+    "expiryDate": "2027-02-03",
+    "notes": "Regular or Super Soft 8-pack (326g)."
+  },
+  {
+    "id": "uk-cb-12",
+    "productName": "Sacla' Classic Basil Pesto 190g",
+    "keywords": ["pesto", "basil pesto", "green pesto", "red pesto"],
+    "cashbackAmount": 0.95,
+    "platform": "shopmium",
+    "validSupermarkets": ["Tesco", "Sainsbury's", "Waitrose", "Asda"],
+    "expiryDate": "2027-01-30",
+    "notes": "190g jar only. Valid on Classic Basil or Sun-Dried Tomato."
+  },
+  {
+    "id": "uk-cb-13",
+    "productName": "Heinz Beanz 4 x 415g Multipack",
+    "keywords": ["baked beans", "beans", "heinz beans"],
+    "cashbackAmount": 1.0,
+    "platform": "jamdoughnut",
+    "validSupermarkets": ["Tesco", "Asda", "Morrisons", "Sainsbury's"],
+    "expiryDate": "2027-02-10",
+    "notes": "4-pack multipack only. Excludes single 415g tins."
+  },
+  {
+    "id": "uk-cb-14",
+    "productName": "Moy Park Free Range Chicken Breast Fillets 300g",
+    "keywords": ["chicken breast", "chicken fillets", "chicken"],
+    "cashbackAmount": 1.35,
+    "platform": "checkoutsmart",
+    "validSupermarkets": ["Tesco", "Sainsbury's", "Asda", "Co-op"],
+    "expiryDate": "2027-01-25",
+    "notes": "300g chilled pack. Retain paper receipt showing item price."
+  }
+]
