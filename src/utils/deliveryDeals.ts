@@ -3,6 +3,7 @@
  * optional live affiliate voucher feeds (e.g. Awin Promotions API), and household-pinned
  * targeted codes so families can see at a glance which delivery firm wins tonight.
  */
+import { MEALKIT_AFFILIATES } from '../config/affiliateConfig.js';
 
 export type DeliveryProviderId =
   | 'justeat'
@@ -84,6 +85,11 @@ export const MEALKIT_PROVIDERS: DeliveryProviderId[] = ['gousto', 'hellofresh', 
 const ALLOWED_AFFILIATE_HOST_SUFFIXES = [
   'awin1.com',
   'tidd.ly',
+  'sjv.io',
+  'pxf.io',
+  'impact.com',
+  'prf.hn',
+  'partnerize.com',
   'just-eat.co.uk',
   'deliveroo.co.uk',
   'ubereats.com',
@@ -96,6 +102,9 @@ const ALLOWED_AFFILIATE_HOST_SUFFIXES = [
   'gousto.co.uk',
   'hellofresh.co.uk',
   'mindfulchef.com',
+  'shopmium.com',
+  'checkoutsmart.com',
+  'jamdoughnut.com',
 ];
 
 /** Validates outbound affiliate/partner redirect URLs against a strict UK merchant + Awin host allowlist. */
@@ -394,7 +403,8 @@ export function calendarDealsForDate(date = new Date()): DeliveryDeal[] {
       source: 'calendar',
       activeToday: true,
       score: 70,
-      url: 'https://www.gousto.co.uk/',
+      url: MEALKIT_AFFILIATES.gousto.affiliateUrl,
+      isAffiliate: true,
     },
     {
       id: 'cal_hellofresh_first',
@@ -407,7 +417,8 @@ export function calendarDealsForDate(date = new Date()): DeliveryDeal[] {
       source: 'calendar',
       activeToday: true,
       score: 68,
-      url: 'https://www.hellofresh.co.uk/',
+      url: MEALKIT_AFFILIATES.hellofresh.affiliateUrl,
+      isAffiliate: true,
     },
     {
       id: 'cal_mindfulchef_first',
@@ -420,7 +431,8 @@ export function calendarDealsForDate(date = new Date()): DeliveryDeal[] {
       source: 'calendar',
       activeToday: false,
       score: 62,
-      url: 'https://www.mindfulchef.com/',
+      url: MEALKIT_AFFILIATES.mindfulchef.affiliateUrl,
+      isAffiliate: true,
     }
   );
 

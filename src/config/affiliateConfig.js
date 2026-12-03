@@ -1,16 +1,49 @@
 /**
- * Central UK cashback platform configuration.
- * Replace the placeholder affiliateUrl values with your live referral/affiliate links.
+ * Central UK affiliate & partner link configuration for:
+ * - Cashback apps: Shopmium, CheckoutSmart, JamDoughnut
+ * - Recipe boxes: Gousto, HelloFresh, Mindful Chef
+ *
+ * Override any link via Vercel/Vite env vars (VITE_AFFILIATE_*_URL) without editing code,
+ * or replace the fallback placeholder URLs below directly.
  * androidPackage enables opening the installed Android app directly (falling back to affiliateUrl).
  * On iOS, standard HTTPS Universal Links open the installed app automatically without invalid-scheme alerts.
  */
+
+/**
+ * Safely read a Vite or Node environment variable URL override.
+ * @param {string} key
+ * @param {string} fallback
+ * @returns {string}
+ */
+function resolveAffiliateUrl(key, fallback) {
+  try {
+    const viteEnv = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env[key] : undefined;
+    if (typeof viteEnv === 'string' && viteEnv.trim().startsWith('https://')) {
+      return viteEnv.trim();
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const nodeEnv = typeof process !== 'undefined' && process.env ? process.env[key] : undefined;
+    if (typeof nodeEnv === 'string' && nodeEnv.trim().startsWith('https://')) {
+      return nodeEnv.trim();
+    }
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
 
 export const AFFILIATE_PLATFORMS = {
   shopmium: {
     id: 'shopmium',
     name: 'Shopmium',
     brandColor: '#D91B5C',
-    affiliateUrl: 'https://www.shopmium.com/uk/referral/DINNERSPINNER',
+    affiliateUrl: resolveAffiliateUrl(
+      'VITE_AFFILIATE_SHOPMIUM_URL',
+      'https://www.shopmium.com/uk/referral/DINNERSPINNER'
+    ),
     androidPackage: 'com.shopmium',
     ctaText: 'Claim on Shopmium',
   },
@@ -18,7 +51,10 @@ export const AFFILIATE_PLATFORMS = {
     id: 'checkoutsmart',
     name: 'CheckoutSmart',
     brandColor: '#0B6BCB',
-    affiliateUrl: 'https://www.checkoutsmart.com/?ref=dinnerspinner',
+    affiliateUrl: resolveAffiliateUrl(
+      'VITE_AFFILIATE_CHECKOUTSMART_URL',
+      'https://www.checkoutsmart.com/?ref=dinnerspinner'
+    ),
     androidPackage: 'com.checkoutsmart.checkoutsmart',
     ctaText: 'Claim on CheckoutSmart',
   },
@@ -26,14 +62,50 @@ export const AFFILIATE_PLATFORMS = {
     id: 'jamdoughnut',
     name: 'JamDoughnut',
     brandColor: '#6D28D9',
-    affiliateUrl: 'https://jamdoughnut.com/?ref=dinnerspinner',
+    affiliateUrl: resolveAffiliateUrl(
+      'VITE_AFFILIATE_JAMDOUGHNUT_URL',
+      'https://jamdoughnut.com/?ref=dinnerspinner'
+    ),
     androidPackage: 'com.jamdoughnut.app',
     ctaText: 'Claim on JamDoughnut',
   },
 };
 
+export const MEALKIT_AFFILIATES = {
+  gousto: {
+    id: 'gousto',
+    name: 'Gousto',
+    brandColor: '#E11D48',
+    affiliateUrl: resolveAffiliateUrl(
+      'VITE_AFFILIATE_GOUSTO_URL',
+      'https://www.gousto.co.uk/?ref=dinnerspinner'
+    ),
+    ctaText: 'Claim Gousto offer',
+  },
+  hellofresh: {
+    id: 'hellofresh',
+    name: 'HelloFresh',
+    brandColor: '#4D7C0F',
+    affiliateUrl: resolveAffiliateUrl(
+      'VITE_AFFILIATE_HELLOFRESH_URL',
+      'https://www.hellofresh.co.uk/?ref=dinnerspinner'
+    ),
+    ctaText: 'Claim HelloFresh offer',
+  },
+  mindfulchef: {
+    id: 'mindfulchef',
+    name: 'Mindful Chef',
+    brandColor: '#0F766E',
+    affiliateUrl: resolveAffiliateUrl(
+      'VITE_AFFILIATE_MINDFULCHEF_URL',
+      'https://www.mindfulchef.com/?ref=dinnerspinner'
+    ),
+    ctaText: 'Claim Mindful Chef offer',
+  },
+};
+
 /**
- * Look up a platform config by key. Returns null if unknown.
+ * Look up a cashback platform config by key. Returns null if unknown.
  * @param {string} platformKey
  */
 export function getPlatformConfig(platformKey) {
