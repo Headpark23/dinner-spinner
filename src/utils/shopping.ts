@@ -1,10 +1,18 @@
-import { ShoppingItem } from '../types';
+import { ShoppingItem, type ShoppingInput } from '../types';
 import { alreadyApplied, cleanOpId, remember } from './opIds';
+import { quantityFor } from './quantities';
+
+export function recipeShoppingItems(mealId: string, ingredients: string[], servings: number): ShoppingInput[] {
+  return ingredients.map((name) => {
+    const quantity = quantityFor(mealId, name, servings);
+    return quantity ? { name, quantity } : { name };
+  });
+}
 
 /** One change to the shared shopping list. Applied identically on the server and on the phone. */
 /** Every op may carry an `opId`; the server skips one it has already applied (a resend after a lost reply). */
 export type ShoppingOp = { opId?: string } & (
-  | { type: 'add'; item: { id?: string; name: string; forMeal?: string; addedBy?: string } }
+  | { type: 'add'; item: { id?: string; name: string; quantity?: string; forMeal?: string; addedBy?: string } }
   | { type: 'set'; id: string; checked: boolean; by?: string }
   | { type: 'toggle'; id: string; by?: string }
   | { type: 'remove'; id: string }
@@ -38,6 +46,7 @@ export function applyShoppingOp(items: ShoppingItem[], op: ShoppingOp | any): Sh
         {
           id: clip(op.item?.id, 60) || newShoppingId(),
           name,
+          quantity: clip(op.item?.quantity, 40),
           forMeal: clip(op.item?.forMeal, 120),
           addedBy: clip(op.item?.addedBy, 40),
           checked: false,

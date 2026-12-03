@@ -1732,7 +1732,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                                       <span className="block truncate text-[12px] text-ink-3">
                                         {item.checked
                                           ? `Got it${item.checkedBy ? ` · ${item.checkedBy}` : ''}`
-                                          : [item.forMeal && `for ${item.forMeal}`, item.addedBy && `added by ${item.addedBy}`]
+                                          : [item.quantity, item.forMeal && `for ${item.forMeal}`, item.addedBy && `added by ${item.addedBy}`]
                                               .filter(Boolean)
                                               .join(' · ')}
                                       </span>

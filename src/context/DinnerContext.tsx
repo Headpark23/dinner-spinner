@@ -17,6 +17,7 @@ import {
   MealTweaks,
   MealReview,
   ShoppingItem,
+  ShoppingInput,
   TimeFilter,
   EffortFilter,
   LiveVote,
@@ -320,7 +321,7 @@ interface DinnerContextType {
   createRoom: () => Promise<boolean>;
   joinRoom: (code: string) => Promise<boolean>;
   leaveRoom: () => void;
-  addShoppingItems: (names: string[], forMeal?: string) => void;
+  addShoppingItems: (items: (string | ShoppingInput)[], forMeal?: string) => void;
 
   // Store cupboard (tins, jars, sauces...), shared by the family group
   cupboard: CupboardItem[];
@@ -1598,12 +1599,16 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
   const removeCupboardItem = (id: string) => setCupboard((prev) => prev.filter((c) => c.id !== id));
 
-  const addShoppingItems = (names: string[], forMeal?: string) =>
+  const addShoppingItems = (items: (string | ShoppingInput)[], forMeal?: string) =>
     queueShopping(
-      names
-        .map((n) => n.trim())
-        .filter(Boolean)
-        .map((name) => ({ type: 'add' as const, item: { id: newShoppingId(), name, forMeal, addedBy: meName() } }))
+      items
+        .map((raw) => (typeof raw === 'string' ? { name: raw } : raw))
+        .map((raw) => ({ name: raw.name?.trim(), quantity: raw.quantity?.trim() }))
+        .filter((raw) => Boolean(raw.name))
+        .map(({ name, quantity }) => ({
+          type: 'add' as const,
+          item: { id: newShoppingId(), name: name!, quantity, forMeal, addedBy: meName() },
+        }))
     );
   const shopForWeek = (): number => {
     const names = weekShopping(

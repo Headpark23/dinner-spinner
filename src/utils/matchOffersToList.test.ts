@@ -12,10 +12,10 @@ import {
   getPlatformLinkProps,
 } from '../config/affiliateConfig.js';
 
-test('matches shopping list items case-insensitively with partial keywords', () => {
+test('matches only shopping items that identify the offer brand, variant, and pack size', () => {
   const list = [
-    { id: '1', name: '500g Spaghetti', checked: false },
-    { id: '2', name: 'Mature CHEDDAR cheese', checked: true },
+    { id: '1', name: 'Napolina Bronze Die Spaghetti', quantity: '500g', checked: false },
+    { id: '2', name: 'Cathedral City Mature CHEDDAR', quantity: '350g', checked: true },
     { id: '3', name: 'Spring onions', checked: false },
   ];
 
@@ -33,10 +33,34 @@ test('matches shopping list items case-insensitively with partial keywords', () 
   assert.deepEqual(result.checkedPlatformNames, ['CheckoutSmart']);
 });
 
+test('does not confirm generic or wrong-variant cashback matches', () => {
+  const list = [
+    { id: 'beans', name: 'Black Beans', quantity: '400g tin', checked: false },
+    { id: 'microwave-rice', name: 'Microwave Rice', quantity: '500g', checked: false },
+    { id: 'wrong-pack', name: 'Tilda Pure Basmati Rice', quantity: '250g', checked: false },
+  ];
+
+  const result = matchOffersToList(list);
+
+  assert.equal(result.matchedItems.length, 0);
+  assert.equal(result.totalPotentialSavings, 0);
+  assert.deepEqual(result.matchesByItemId, {});
+});
+
+test('confirms a genuine cashback match with the accepted variant and pack size', () => {
+  const result = matchOffersToList([
+    { id: 'rice', name: 'Tilda Pure Basmati Rice', quantity: '500g', checked: false },
+  ]);
+
+  assert.equal(result.matchedItems.length, 1);
+  assert.equal(result.matchesByItemId.rice[0].productName, 'Tilda Pure Basmati Rice 500g');
+  assert.equal(result.totalPotentialSavings, 0.85);
+});
+
 test('deduplicates identical offer IDs when computing totalPotentialSavings', () => {
   const list = [
-    { id: '1', name: 'Spaghetti', checked: true },
-    { id: '2', name: 'Penne pasta', checked: true },
+    { id: '1', name: 'Napolina Spaghetti', quantity: '500g', checked: true },
+    { id: '2', name: 'Napolina Penne', quantity: '500g', checked: true },
   ];
 
   const result = matchOffersToList(list);

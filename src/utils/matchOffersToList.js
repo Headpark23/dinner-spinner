@@ -11,6 +11,7 @@ import { getPlatformConfig } from '../config/affiliateConfig.js';
  * @property {string[]} validSupermarkets
  * @property {string} expiryDate
  * @property {string} notes
+ * @property {{brands: string[], variants: string[], packSizes: string[], requiredTerms?: string[], excludedTerms?: string[]}} [verification]
  */
 
 /**
@@ -18,6 +19,7 @@ import { getPlatformConfig } from '../config/affiliateConfig.js';
  * @property {string} id
  * @property {string} name
  * @property {boolean} [checked]
+ * @property {string} [quantity]
  * @property {string} [forMeal]
  * @property {string} [addedBy]
  */
@@ -40,33 +42,49 @@ import { getPlatformConfig } from '../config/affiliateConfig.js';
  */
 
 /**
- * Normalise text for case-insensitive partial matching.
+ * Normalise product wording and pack-size notation for exact phrase checks.
  * @param {string} value
  * @returns {string}
  */
 function normalizeText(value) {
   return String(value || '')
+    .normalize('NFKC')
     .toLowerCase()
     .trim()
+    .replace(/[’]/g, "'")
+    .replace(/(\d)\s*[x×]\s*(\d)/g, '$1x$2')
+    .replace(/(\d)\s+(kg|g|ml|l)\b/g, '$1$2')
+    .replace(/[^a-z0-9%'+]+/g, ' ')
     .replace(/\s+/g, ' ');
 }
 
 /**
- * Returns true if the shopping list item name matches any keyword in the offer
- * (case-insensitive partial match).
+ * Returns true only when the list item supplies enough structured evidence to
+ * verify the offer's brand, accepted variant, and pack size. Offers without
+ * verification metadata are deliberately not treated as confirmed savings.
  * @param {string} itemName
  * @param {CashbackOffer} offer
+ * @param {string} [itemQuantity]
  * @returns {boolean}
  */
-export function offerMatchesItem(itemName, offer) {
-  const normalizedName = normalizeText(itemName);
-  if (!normalizedName || !offer || !Array.isArray(offer.keywords)) return false;
+export function offerMatchesItem(itemName, offer, itemQuantity = '') {
+  const candidate = normalizeText(`${itemName || ''} ${itemQuantity || ''}`);
+  const verification = offer?.verification;
+  if (!candidate || !verification) return false;
 
-  return offer.keywords.some((rawKeyword) => {
-    const keyword = normalizeText(rawKeyword);
-    if (!keyword) return false;
-    return normalizedName.includes(keyword);
-  });
+  const hasPhrase = (rawTerm) => {
+    const term = normalizeText(rawTerm);
+    return Boolean(term) && ` ${candidate} `.includes(` ${term} `);
+  };
+  const hasAny = (terms) => Array.isArray(terms) && terms.length > 0 && terms.some(hasPhrase);
+  const hasAll = (terms) => !Array.isArray(terms) || terms.every(hasPhrase);
+
+  if (!hasAny(verification.brands)) return false;
+  if (!hasAny(verification.variants)) return false;
+  if (!hasAny(verification.packSizes)) return false;
+  if (!hasAll(verification.requiredTerms)) return false;
+  if (Array.isArray(verification.excludedTerms) && verification.excludedTerms.some(hasPhrase)) return false;
+  return true;
 }
 
 /**
@@ -113,7 +131,7 @@ export function matchOffersToList(shoppingList, offers = ukCashbackOffers) {
     if (!item || typeof item.name !== 'string') continue;
 
     const matched = safeOffers
-      .filter((offer) => offerMatchesItem(item.name, offer))
+      .filter((offer) => offerMatchesItem(item.name, offer, item.quantity))
       .sort((a, b) => (Number(b.cashbackAmount) || 0) - (Number(a.cashbackAmount) || 0));
 
     if (matched.length === 0) continue;

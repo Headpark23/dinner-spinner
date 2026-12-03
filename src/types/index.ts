@@ -45,11 +45,17 @@ export interface MealReview {
 export interface ShoppingItem {
   id: string;
   name: string;
+  quantity?: string;
   forMeal?: string; // dish title it was added for
   addedBy?: string;
   checked: boolean;
   checkedBy?: string;
   updatedAt: string;
+}
+
+export interface ShoppingInput {
+  name: string;
+  quantity?: string;
 }
 
 export interface PantryMatchInfo {

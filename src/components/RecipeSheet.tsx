@@ -4,6 +4,7 @@ import { Meal, MealTweaks } from '../types';
 import { withTweaks } from '../utils/dinnerEngine';
 import { repairImportedMeal, splitIngredientDisplay } from '../utils/recipeImport';
 import { quantityFor, hasQuantities } from '../utils/quantities';
+import { recipeShoppingItems } from '../utils/shopping';
 import { resolveMealPhoto } from '../data/photos';
 import { Check, Plus, X, Send, Dices, Star, ThumbsDown, Heart, ShoppingBasket, ImageDown, Clock } from 'lucide-react';
 import { shareRecipeCard } from '../utils/shareRecipeCard';
@@ -61,6 +62,7 @@ export const RecipeSheet: React.FC<{
     name in haveOverrides ? haveOverrides[name] : !match.missingItems.includes(name) && !onList(name);
   const missing = effective.ingredients.filter((i) => !has(i));
   const haveCount = effective.ingredients.length - missing.length;
+  const shoppingInputs = (ingredients: string[]) => recipeShoppingItems(current.id, ingredients, servings);
 
   const toggleHave = (name: string) => {
     const nowHave = !has(name);
@@ -68,12 +70,12 @@ export const RecipeSheet: React.FC<{
     if (!listStarted) {
       setListStarted(true);
       const toAdd = effective.ingredients.filter((i) => (i === name ? !nowHave : !has(i)));
-      addShoppingItems(toAdd, current.title);
+      addShoppingItems(shoppingInputs(toAdd), current.title);
       if (nowHave) removeShoppingByName(name);
       return;
     }
     if (nowHave) removeShoppingByName(name);
-    else addShoppingItems([name], current.title);
+    else addShoppingItems(shoppingInputs([name]), current.title);
   };
 
   const saveTweaks = (next: MealTweaks) => updateMealTweaks(current.id, next);
@@ -225,7 +227,7 @@ export const RecipeSheet: React.FC<{
             className="mt-2.5"
             onClick={() => {
               setListStarted(true);
-              addShoppingItems(missing, current.title);
+              addShoppingItems(shoppingInputs(missing), current.title);
             }}
           >
             <ShoppingBasket className="h-4 w-4 text-tomato" /> Add {missing.length} missing to shopping list
