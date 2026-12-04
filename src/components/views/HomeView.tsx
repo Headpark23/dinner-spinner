@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Flame, ShoppingBasket } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Flame, Receipt, ShoppingBasket } from 'lucide-react';
 import { useDinner } from '../../context/DinnerContext';
 import { resolveMealPhoto } from '../../data/photos';
 import { CupboardSheet } from '../CupboardSheet';
@@ -142,7 +142,14 @@ export const HomeView: React.FC = () => {
       ? `Vote now on ${proposedMeal.title}`
       : vote.description;
 
-  const hasLiveHooks = useNext > 0 || toBuy > 0 || Boolean(proposedMeal && !agreedMeal);
+  const openReceiptScan = () => {
+    try {
+      sessionStorage.setItem('ds_pantry_tab', 'camera');
+    } catch {
+      // ignore
+    }
+    setActiveView(2);
+  };
 
   return (
     <div className="-mt-1 flex flex-col gap-3.5 pb-4">
@@ -156,40 +163,46 @@ export const HomeView: React.FC = () => {
           {agreedMeal ? 'Dinner is sorted.' : 'What’s for dinner?'}
         </h1>
 
-        {hasLiveHooks && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Kitchen updates">
-            {proposedMeal && !agreedMeal && (
-              <button
-                type="button"
-                onClick={() => open(vote)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-tomato/25 bg-tomato-soft px-3 py-1 text-[12px] font-semibold text-tomato transition-colors hover:bg-tomato/15"
-              >
-                <span className="h-2 w-2 rounded-full bg-tomato animate-pulse" aria-hidden="true" />
-                Vote open: {proposedMeal.title}
-              </button>
-            )}
-            {useNext > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveView(2)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-saffron/30 bg-saffron-soft px-3 py-1 text-[12px] font-semibold text-saffron transition-colors hover:opacity-90"
-              >
-                <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {useNext} {useNext === 1 ? 'item' : 'items'} to use next
-              </button>
-            )}
-            {toBuy > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveView(6)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-sage/25 bg-sage-soft px-3 py-1 text-[12px] font-semibold text-sage transition-colors hover:opacity-90"
-              >
-                <ShoppingBasket className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {toBuy} on shopping list
-              </button>
-            )}
-          </div>
-        )}
+        <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Kitchen updates">
+          <button
+            type="button"
+            onClick={openReceiptScan}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-sage/35 bg-sage-soft px-3 py-1 text-[12px] font-bold text-sage transition-colors hover:bg-sage/15"
+          >
+            <Receipt className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Scan receipt · cashback
+          </button>
+          {proposedMeal && !agreedMeal && (
+            <button
+              type="button"
+              onClick={() => open(vote)}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-tomato/25 bg-tomato-soft px-3 py-1 text-[12px] font-semibold text-tomato transition-colors hover:bg-tomato/15"
+            >
+              <span className="h-2 w-2 rounded-full bg-tomato animate-pulse" aria-hidden="true" />
+              Vote open: {proposedMeal.title}
+            </button>
+          )}
+          {useNext > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveView(2)}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-saffron/30 bg-saffron-soft px-3 py-1 text-[12px] font-semibold text-saffron transition-colors hover:opacity-90"
+            >
+              <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {useNext} {useNext === 1 ? 'item' : 'items'} to use next
+            </button>
+          )}
+          {toBuy > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveView(6)}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-sage/25 bg-sage-soft px-3 py-1 text-[12px] font-semibold text-sage transition-colors hover:opacity-90"
+            >
+              <ShoppingBasket className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {toBuy} on shopping list
+            </button>
+          )}
+        </div>
       </section>
 
       {/* TALL FOOD-MAGAZINE HERO CARD */}

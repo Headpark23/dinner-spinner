@@ -480,6 +480,136 @@ export function matchReceiptToOffers(receiptItems, offers = [], options = {}) {
   return matchOffersToList(normalizedItems, offers, options);
 }
 
+const GENERIC_SHOPPING_MODIFIERS = new Set([
+  'fresh',
+  'organic',
+  'british',
+  'uk',
+  'free',
+  'range',
+  'large',
+  'medium',
+  'small',
+  'mini',
+  'baby',
+  'family',
+  'big',
+  'pack',
+  'packs',
+  'tin',
+  'tins',
+  'tinned',
+  'canned',
+  'jar',
+  'jars',
+  'bottle',
+  'bottles',
+  'bag',
+  'bags',
+  'box',
+  'boxes',
+  'carton',
+  'tub',
+  'pouch',
+  'sliced',
+  'chopped',
+  'diced',
+  'grated',
+  'whole',
+  'semi',
+  'skimmed',
+  'natural',
+  'plain',
+  'light',
+  'low',
+  'fat',
+  'extra',
+  'virgin',
+  'style',
+  'original',
+  'classic',
+  'some',
+  'any',
+  'good',
+]);
+
+/**
+ * Find pre-shop brand cashback nudges for unchecked shopping list items that are NOT
+ * already an exact match. Helps users pick a cashback-eligible brand before they shop.
+ *
+ * Requires EVERY meaningful food token from the shopping item (excluding generic modifiers
+ * like "fresh", "tinned", "large") to appear in the live offer's product name / valid SKUs,
+ * so specifying a different brand never triggers a wrong nudge.
+ *
+ * @param {ShoppingListItemLike[]} shoppingList
+ * @param {CashbackOffer[]} [offers]
+ * @param {{ referenceDate?: string, exactMatchesByItemId?: Record<string, CashbackOffer[]> }} [options]
+ */
+export function findPreShopCashbackNudges(shoppingList, offers = [], options = {}) {
+  const safeList = Array.isArray(shoppingList) ? shoppingList : [];
+  const safeOffers = (Array.isArray(offers) ? offers : []).filter(
+    (offer) => offer && !isOfferExpired(offer, options?.referenceDate)
+  );
+  const exactMap = options?.exactMatchesByItemId || {};
+
+  /** @type {Record<string, CashbackOffer[]>} */
+  const nudgesByItemId = {};
+  /** @type {MatchedShoppingItem[]} */
+  const nudgedItems = [];
+
+  if (safeOffers.length === 0) {
+    return { nudgesByItemId, nudgedItems, totalPotentialNudgeSavings: 0 };
+  }
+
+  const offerTokenCache = safeOffers.map((offer) => {
+    const combined = [offer.productName, ...(Array.isArray(offer.validProducts) ? offer.validProducts : [])].join(' ');
+    const norm = normalizeText(combined);
+    const tokens = new Set(
+      norm
+        .split(/\s+/)
+        .flatMap((t) => {
+          const clean = t.replace(/^'+|'+$/g, '');
+          const noApos = clean.replace(/'/g, '');
+          return noApos !== clean ? [clean, noApos] : [clean];
+        })
+        .filter((t) => t.length >= 2)
+    );
+    return { offer, tokens };
+  });
+
+  for (let i = 0; i < safeList.length; i++) {
+    const item = safeList[i];
+    if (!item || typeof item.name !== 'string' || item.checked) continue;
+    const key = item.id ?? `${item.name}_${i}`;
+    if (exactMap[key]?.length) continue;
+
+    const itemTokens = extractCoreTokens(item.name).filter(
+      (t) => t.length >= 3 && !GENERIC_SHOPPING_MODIFIERS.has(t) && !/^\d+$/.test(t)
+    );
+    if (itemTokens.length === 0) continue;
+
+    const matched = offerTokenCache
+      .filter(({ tokens }) => itemTokens.every((tok) => tokenPresentInCandidate(tok, tokens)))
+      .map(({ offer }) => offer)
+      .sort((a, b) => (Number(b.cashbackAmount) || 0) - (Number(a.cashbackAmount) || 0));
+
+    if (matched.length === 0) continue;
+
+    nudgesByItemId[key] = matched;
+    nudgedItems.push({
+      item,
+      offers: matched,
+      bestOffer: matched[0],
+    });
+  }
+
+  return {
+    nudgesByItemId,
+    nudgedItems,
+    totalPotentialNudgeSavings: sumUniqueBestOfferSavings(nudgedItems),
+  };
+}
+
 /**
  * Format a numeric GBP amount as £X.XX.
  * @param {number} amount

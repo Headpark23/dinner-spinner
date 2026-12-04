@@ -124,6 +124,84 @@ export const CashbackSavingsBanner: React.FC<{
 };
 
 /**
+ * Compact, dismissible pre-shop brand tip banner shown at the top of the shopping list
+ * when generic items can be swapped to a live cashback-eligible brand before shopping.
+ */
+export const CashbackPreShopBanner: React.FC<{
+  nudgeCount: number;
+  potentialSavings: number;
+  onDismiss: () => void;
+}> = ({ nudgeCount, potentialSavings, onDismiss }) => {
+  if (nudgeCount <= 0) return null;
+
+  return (
+    <div
+      role="status"
+      className="fade-up flex items-center gap-2.5 rounded-2xl border border-saffron/35 bg-saffron-soft px-3.5 py-2.5 text-ink shadow-[0_2px_10px_-4px_rgba(156,100,14,0.18)]"
+    >
+      <span
+        aria-hidden="true"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-saffron text-white shadow-xs"
+      >
+        <Sparkles className="h-4.5 w-4.5" strokeWidth={2.2} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-bold leading-snug text-ink tabular-nums">
+          {potentialSavings > 0
+            ? `Switch & save up to ${formatGBP(potentialSavings)} before you shop`
+            : `${nudgeCount} cashback brand ${nudgeCount === 1 ? 'tip' : 'tips'} before you shop`}
+        </p>
+        <p className="text-[12px] font-medium text-ink-2">
+          Tap a gold tip below to swap to the cashback brand, then scan your till receipt.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss pre-shop cashback tips"
+        className="-mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-3 transition-colors hover:bg-black/5 hover:text-ink"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+};
+
+/**
+ * Pre-shop brand suggestion pill rendered under a generic shopping list item
+ * (e.g. "Milk" -> "Cashback tip: buy Arla Big Milk 250ml · 50% off").
+ */
+export const CashbackBrandNudgeBadge: React.FC<{
+  offer: CashbackOffer;
+  extraCount?: number;
+  onClick: () => void;
+}> = ({ offer, extraCount = 0, onClick }) => {
+  const platform = getPlatformConfig(offer.platform);
+  const platformName = platform?.name ?? offer.platform;
+  const reward = formatOfferReward(offer);
+  const suggested = offer.validProducts?.[0] || offer.productName;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Cashback tip: buy ${suggested} for ${reward} on ${platformName}. View details`}
+      className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-saffron/40 bg-saffron-soft px-3 py-1.5 text-left text-[12px] font-semibold leading-snug text-ink transition-[transform,background-color,border-color] duration-150 hover:border-saffron/70 hover:bg-saffron/15 active:scale-[0.98]"
+    >
+      <Sparkles className="h-3.5 w-3.5 shrink-0 text-saffron" strokeWidth={2.2} aria-hidden="true" />
+      <span className="truncate">
+        <span className="font-bold text-saffron">Cashback tip:</span> buy {suggested} ({reward} · {platformName})
+      </span>
+      {extraCount > 0 && (
+        <span className="shrink-0 rounded-full bg-saffron px-1.5 py-0.5 text-[10px] font-bold text-white">
+          +{extraCount}
+        </span>
+      )}
+    </button>
+  );
+};
+
+/**
  * Thumb-friendly green pill badge rendered next to a matched shopping list item.
  */
 export const CashbackItemBadge: React.FC<{
@@ -163,7 +241,9 @@ export const CashbackOfferSheet: React.FC<{
   onClose: () => void;
   itemName: string;
   offers: CashbackOffer[];
-}> = ({ isOpen, onClose, itemName, offers }) => {
+  isNudge?: boolean;
+  onSwapItem?: (targetProductName: string) => void;
+}> = ({ isOpen, onClose, itemName, offers, isNudge = false, onSwapItem }) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const isOnline = useOnlineStatus();
 
@@ -183,13 +263,18 @@ export const CashbackOfferSheet: React.FC<{
   });
   const ctaText = platform?.ctaText ?? `Claim on ${platformName}`;
   const reward = formatOfferReward(activeOffer);
+  const exactSku = activeOffer.validProducts?.[0] || activeOffer.productName;
 
   return (
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Cashback offer"
-      subtitle={`Exact match for “${itemName}”`}
+      title={isNudge ? 'Pre-shop cashback tip' : 'Cashback offer'}
+      subtitle={
+        isNudge
+          ? `Buy this exact brand instead of “${itemName}” to earn cashback on your receipt`
+          : `Exact match for “${itemName}”`
+      }
       labelledBy="cashback-offer-sheet-title"
     >
       <div className="space-y-4">
@@ -290,6 +375,20 @@ export const CashbackOfferSheet: React.FC<{
             <WifiOff className="h-4 w-4 shrink-0 text-saffron" aria-hidden="true" />
             You’re offline right now. Keep your paper receipt and claim once you have signal.
           </p>
+        )}
+
+        {isNudge && onSwapItem && (
+          <button
+            type="button"
+            onClick={() => {
+              onSwapItem(exactSku);
+              onClose();
+            }}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-sage/40 bg-sage px-4 py-2.5 text-[14.5px] font-bold text-white shadow-xs transition-opacity hover:opacity-95 active:translate-y-px"
+          >
+            <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+            <span className="truncate">Swap list item to “{exactSku}”</span>
+          </button>
         )}
 
         {/* Primary affiliate CTA (opens native app if installed, falls back to tracked web URL) */}

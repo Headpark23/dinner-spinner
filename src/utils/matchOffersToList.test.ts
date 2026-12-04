@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  findPreShopCashbackNudges,
   matchOffersToList,
   matchReceiptToOffers,
   formatGBP,
@@ -246,4 +247,29 @@ test('configures all 8 UK cashback affiliate platforms with allowlisted URLs and
     AFFILIATE_PLATFORMS.greenjinn.androidPackage
   );
   assert.ok(greenjinnAndroid.includes('package=com.greenjinn.greenjinn'));
+});
+
+test('findPreShopCashbackNudges suggests cashback brands for generic list items without colliding with other brands or expired offers', () => {
+  const list = [
+    { id: 'g1', name: 'Fresh milk', checked: false },
+    { id: 'g2', name: 'Cravendale milk', checked: false }, // Different brand: must NOT nudge to Arla
+    { id: 'g3', name: 'Tea bags', checked: false }, // Only matching offer (PG Tips) expired on 2026-12-01
+    { id: 'g4', name: 'Cawston Press Beetroot & Ginger Shots 500ml', checked: false }, // Already exact match
+    { id: 'g5', name: 'Milk', checked: true }, // Already ticked off
+  ];
+
+  const exact = matchOffersToList(list, LIVE_FIXTURE_OFFERS, { receiptDate: '2026-12-04' });
+  const nudges = findPreShopCashbackNudges(list, LIVE_FIXTURE_OFFERS, {
+    referenceDate: '2026-12-04',
+    exactMatchesByItemId: exact.matchesByItemId,
+  });
+
+  assert.equal(nudges.nudgedItems.length, 1);
+  assert.equal(nudges.nudgedItems[0].item.id, 'g1');
+  assert.equal(nudges.nudgedItems[0].bestOffer.id, 'sm-64238');
+  assert.equal(nudges.nudgesByItemId['g2'], undefined);
+  assert.equal(nudges.nudgesByItemId['g3'], undefined);
+  assert.equal(nudges.nudgesByItemId['g4'], undefined);
+  assert.equal(nudges.nudgesByItemId['g5'], undefined);
+  assert.equal(nudges.totalPotentialNudgeSavings, 0.85);
 });

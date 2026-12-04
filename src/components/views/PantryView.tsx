@@ -1,15 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CupboardPanel } from '../CupboardPanel';
 import {
+  CashbackBrandNudgeBadge,
   CashbackItemBadge,
   CashbackOfferSheet,
+  CashbackPreShopBanner,
   CashbackSavingsBanner,
   ReceiptCashbackSheet,
   ReceiptChecklistSheet,
   ReceiptReminderBar,
   type ReceiptCashbackSummary,
 } from '../CashbackRadar';
-import { matchOffersToList, matchReceiptToOffers, type CashbackOffer } from '../../utils/matchOffersToList.js';
+import {
+  findPreShopCashbackNudges,
+  matchOffersToList,
+  matchReceiptToOffers,
+  type CashbackOffer,
+} from '../../utils/matchOffersToList.js';
 import { preparePhotoForUpload } from '../../utils/shrinkImage';
 import { splitReceiptItems } from '../../utils/storeCupboard';
 import { useDinner } from '../../context/DinnerContext';
@@ -96,7 +103,7 @@ const initialTabFor = (scope: PantryScope): Tab => {
   // The Dinner screen's shortcuts (freezer, cupboard, likes & dislikes) ask for a tab once.
   try {
     const asked = sessionStorage.getItem('ds_pantry_tab');
-    if (asked === 'freezer' || asked === 'cupboard' || asked === 'banned') {
+    if (asked === 'freezer' || asked === 'cupboard' || asked === 'banned' || asked === 'camera') {
       sessionStorage.removeItem('ds_pantry_tab');
       return asked;
     }
@@ -261,14 +268,27 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
   const [copiedShopping, setCopiedShopping] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [cashbackBannerDismissed, setCashbackBannerDismissed] = useState(false);
+  const [preShopBannerDismissed, setPreShopBannerDismissed] = useState(false);
   const [liveCashbackOffers, setLiveCashbackOffers] = useState<CashbackOffer[]>([]);
-  const [activeCashbackItem, setActiveCashbackItem] = useState<{ itemName: string; offers: CashbackOffer[] } | null>(null);
+  const [activeCashbackItem, setActiveCashbackItem] = useState<{
+    itemId?: string;
+    itemName: string;
+    offers: CashbackOffer[];
+    isNudge?: boolean;
+  } | null>(null);
   const [receiptChecklistOpen, setReceiptChecklistOpen] = useState(false);
   const [receiptCashbackResult, setReceiptCashbackResult] = useState<ReceiptCashbackSummary | null>(null);
   const [receiptCashbackOpen, setReceiptCashbackOpen] = useState(false);
   const cashbackSummary = useMemo(
     () => matchOffersToList(shoppingList, liveCashbackOffers),
     [shoppingList, liveCashbackOffers]
+  );
+  const cashbackNudges = useMemo(
+    () =>
+      findPreShopCashbackNudges(shoppingList, liveCashbackOffers, {
+        exactMatchesByItemId: cashbackSummary.matchesByItemId,
+      }),
+    [shoppingList, liveCashbackOffers, cashbackSummary.matchesByItemId]
   );
 
   useEffect(() => {
@@ -785,26 +805,50 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
       />
 
       {scope === 'fridge' && (
-        <PageHeader
-          title="Kitchen"
-          subtitle={
-            redCount > 0
-              ? `${redCount} ${redCount === 1 ? 'thing needs' : 'things need'} using up. Turn on “use up first” on the Dinner tab and the spinner favours them.`
-              : 'Your fridge, cupboard and freezer in one place — so the app cooks from what you have.'
-          }
-          action={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setUsedTodayInitial(null);
-                setUsedTodayOpen(true);
-              }}
-            >
-              <Utensils className="h-3.5 w-3.5 text-tomato" /> Used today
-            </Button>
-          }
-        />
+        <>
+          <PageHeader
+            title="Kitchen"
+            subtitle={
+              redCount > 0
+                ? `${redCount} ${redCount === 1 ? 'thing needs' : 'things need'} using up. Turn on “use up first” on the Dinner tab and the spinner favours them.`
+                : 'Your fridge, cupboard and freezer in one place — so the app cooks from what you have.'
+            }
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setUsedTodayInitial(null);
+                  setUsedTodayOpen(true);
+                }}
+              >
+                <Utensils className="h-3.5 w-3.5 text-tomato" /> Used today
+              </Button>
+            }
+          />
+          {activeTab !== 'camera' && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-sage/30 bg-sage-soft/75 px-3.5 py-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage text-white shadow-xs" aria-hidden="true">
+                  <Receipt className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[13.5px] font-bold text-ink">Scan supermarket receipt</p>
+                  <p className="truncate text-[11.5px] text-ink-2">Auto-stocks fridge, cupboard &amp; freezer + checks live cashback</p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="success"
+                disabled={!!analyzing}
+                onClick={() => triggerCameraUpload('scan-receipt', 'camera')}
+                className="shrink-0"
+              >
+                <Camera className="h-3.5 w-3.5" /> Scan
+              </Button>
+            </div>
+          )}
+        </>
       )}
       {scope === 'shop' && (
         <PageHeader
@@ -1633,6 +1677,14 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
               />
             )}
 
+            {!preShopBannerDismissed && cashbackNudges.nudgedItems.length > 0 && (
+              <CashbackPreShopBanner
+                nudgeCount={cashbackNudges.nudgedItems.length}
+                potentialSavings={cashbackNudges.totalPotentialNudgeSavings}
+                onDismiss={() => setPreShopBannerDismissed(true)}
+              />
+            )}
+
             <form
               className="flex gap-2"
               onSubmit={(e) => {
@@ -1782,6 +1834,8 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                           {group.items.map((item) => {
                             const itemOffers = cashbackSummary.matchesByItemId[item.id];
                             const bestOffer = itemOffers?.[0];
+                            const itemNudges = !bestOffer ? cashbackNudges.nudgesByItemId[item.id] : undefined;
+                            const bestNudge = itemNudges?.[0];
                             return (
                               <li key={item.id} className="flex flex-col">
                                 <div className="flex items-center gap-1 pr-1">
@@ -1841,7 +1895,23 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                                     <CashbackItemBadge
                                       offer={bestOffer}
                                       extraCount={itemOffers.length - 1}
-                                      onClick={() => setActiveCashbackItem({ itemName: item.name, offers: itemOffers })}
+                                      onClick={() => setActiveCashbackItem({ itemId: item.id, itemName: item.name, offers: itemOffers })}
+                                    />
+                                  </div>
+                                )}
+                                {!bestOffer && bestNudge && (
+                                  <div className="pr-3 pb-2.5 pl-12">
+                                    <CashbackBrandNudgeBadge
+                                      offer={bestNudge}
+                                      extraCount={(itemNudges?.length ?? 1) - 1}
+                                      onClick={() =>
+                                        setActiveCashbackItem({
+                                          itemId: item.id,
+                                          itemName: item.name,
+                                          offers: itemNudges ?? [bestNudge],
+                                          isNudge: true,
+                                        })
+                                      }
                                     />
                                   </div>
                                 )}
@@ -1892,8 +1962,16 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                 <Button variant="primary" block onClick={() => setDeliveryOpen(true)} disabled={toBuy.length === 0}>
                   <Bike className="h-4 w-4" /> Get it delivered
                 </Button>
+                <Button
+                  variant="secondary"
+                  block
+                  disabled={!!analyzing}
+                  onClick={() => triggerCameraUpload('scan-receipt', 'camera')}
+                >
+                  <Receipt className="h-4 w-4 text-sage" /> Scan till receipt &amp; check cashback
+                </Button>
                 <p className="text-center text-[12px] text-ink-3">
-                  “Put away” moves ticked items into the fridge and clears them from the list.
+                  “Put away” moves ticked items into the kitchen, or scan your till receipt to stock fridge, cupboard &amp; freezer and claim cashback.
                 </p>
                 <DeliverySheet isOpen={deliveryOpen} onClose={() => setDeliveryOpen(false)} items={toBuy.map((i) => i.name)} />
               </>
@@ -2125,6 +2203,16 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
         onClose={() => setActiveCashbackItem(null)}
         itemName={activeCashbackItem?.itemName ?? ''}
         offers={activeCashbackItem?.offers ?? []}
+        isNudge={Boolean(activeCashbackItem?.isNudge)}
+        onSwapItem={
+          activeCashbackItem?.isNudge && activeCashbackItem.itemId
+            ? (targetProductName) => {
+                removeShoppingItem(activeCashbackItem.itemId!);
+                addShoppingItems([targetProductName]);
+                flash(`Swapped “${activeCashbackItem.itemName}” to “${targetProductName}” for cashback.`);
+              }
+            : undefined
+        }
       />
     </div>
   );
