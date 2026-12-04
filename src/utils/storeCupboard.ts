@@ -35,16 +35,46 @@ export function guessShelf(name: string): string {
   return 'Other';
 }
 
-/** Splits supermarket receipt lines into store-cupboard items vs fresh/chilled fridge items. */
-export function splitReceiptItems<T extends { name?: string; category?: string }>(items: T[]): { cupboard: T[]; fridge: T[] } {
+const FROZEN_ITEM_RE =
+  /\b(frozen|ice\s*cream|sorbet|gelato|fish\s*fingers?|waffles?|hash\s*browns?|oven\s*chips|french\s*fries|sweet\s*potato\s*fries|petit\s*pois|garden\s*peas|broad\s*beans|edamame|rosti|yorkshire\s*puddings?|chicken\s*nuggets?|chicken\s*dippers?|kievs?|scampi|prawn\s*ring|pizza\s*base|garlic\s*bread\s*slices|berry\s*medley|smoothie\s*mix)\b/i;
+
+/**
+ * Splits supermarket receipt lines into store-cupboard, fridge (fresh/chilled), and freezer items.
+ * Respects explicit `storageLocation` ('fridge' | 'cupboard' | 'freezer') when provided by the scanner.
+ */
+export function splitReceiptItems<T extends { name?: string; category?: string; storageLocation?: string }>(
+  items: T[]
+): { cupboard: T[]; fridge: T[]; freezer: T[] } {
   const cupboard: T[] = [];
   const fridge: T[] = [];
+  const freezer: T[] = [];
   for (const item of items) {
+    const loc = String(item?.storageLocation || '').trim().toLowerCase();
+    if (loc === 'freezer') {
+      freezer.push(item);
+      continue;
+    }
+    if (loc === 'cupboard') {
+      cupboard.push(item);
+      continue;
+    }
+    if (loc === 'fridge') {
+      fridge.push(item);
+      continue;
+    }
+
     const cat = String(item?.category || '');
-    const isFresh = /produce|dairy|meat|fish|bakery|frozen/i.test(cat);
-    const isCupboardCat = /cupboard|grain|sauce|condiment|tin|spice|baking/i.test(cat);
-    if (isCupboardCat || (!isFresh && guessShelf(String(item?.name || '')) !== 'Other')) cupboard.push(item);
+    const name = String(item?.name || '');
+    const isFrozen = /frozen/i.test(cat) || FROZEN_ITEM_RE.test(name);
+    if (isFrozen) {
+      freezer.push(item);
+      continue;
+    }
+
+    const isFresh = /produce|dairy|meat|fish|bakery/i.test(cat);
+    const isCupboardCat = /cupboard|grain|sauce|condiment|tin|spice|baking|drink|snack/i.test(cat);
+    if (isCupboardCat || (!isFresh && guessShelf(name) !== 'Other')) cupboard.push(item);
     else fridge.push(item);
   }
-  return { cupboard, fridge };
+  return { cupboard, fridge, freezer };
 }

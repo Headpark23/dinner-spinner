@@ -13,6 +13,8 @@ import { createPlaces, type Places } from './src/server/places';
 import { createPhotoSearch } from './src/server/photoSearch';
 import { createChefRecommender } from './src/server/chefRecommend';
 import { createDealsService } from './src/server/dealsFeed';
+import { createCashbackService } from './src/server/cashbackFeed';
+import { matchReceiptToOffers } from './src/utils/matchOffersToList.js';
 import { cleanDealPin, isAllowedAffiliateUrl, pruneDealPins } from './src/utils/deliveryDeals';
 import {
   incrementAiUsage,
@@ -1375,6 +1377,20 @@ app.get('/api/deals/today', rateLimit('deals', 60, 10 * 60_000), async (_req, re
   }
 });
 
+let cashbackService = createCashbackService();
+export const setCashbackServiceForTests = (next: ReturnType<typeof createCashbackService>) => {
+  cashbackService = next;
+};
+app.get('/api/cashback/offers', rateLimit('cashback', 60, 10 * 60_000), async (_req, res) => {
+  try {
+    const snapshot = await cashbackService.getOffers();
+    res.set('Cache-Control', 'public, max-age=1800');
+    res.json(snapshot);
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
 const affiliateClicks = new Map<string, number>();
 
 app.get('/api/deals/click', rateLimit('deal click', 120, 10 * 60_000), (req, res) => {
@@ -1466,8 +1482,13 @@ app.post('/api/pantry/analyze', imageJson, rateLimit('scan', 20, 10 * 60_000), a
     }
 
     // Explicit demo requests (the "Try a sample" buttons) never call the live model and are
-    // always labelled as sample data. They ignore any text the user typed.
+    // always labelled as sample data. Receipt scanning never uses sample data.
     if (demo === true) {
+      if (type === 'scan-receipt') {
+        return res.status(400).json({
+          error: 'Sample receipt mode is disabled. Upload a real UK supermarket receipt photo.',
+        });
+      }
       return res.json(getSimulatedVisionResponse(type));
     }
 
@@ -1566,12 +1587,22 @@ For each item:
       const parsed = JSON.parse(response.text || '{"detectedItems":[]}');
       return res.json(parsed);
     } else if (type === 'scan-receipt') {
-      const prompt = `You are a UK supermarket receipt scanner (e.g. Tesco, Sainsbury's, Marks & Spencer, Waitrose, Aldi, Lidl). Scan this receipt image and extract all grocery and food line items purchased. Ignore non-food items (like carrier bags, cleaning products, toilet roll) or total line rows.
+      const prompt = `You are a UK supermarket receipt scanner (e.g. Tesco, Sainsbury's, Asda, Morrisons, Waitrose, Co-op, Ocado, Aldi, Lidl, Iceland, M&S). Scan this receipt image and extract every grocery, food, and drink line item purchased. Ignore non-food items (carrier bags, cleaning products, toiletries) and subtotal/total rows.
+IMPORTANT FOR EXACT CASHBACK MATCHING:
+- NEVER strip brand names, flavour/variant names, or pack sizes/weights/counts. Preserve them verbatim when printed or clearly abbreviated on the receipt (e.g. "Arla Big Milk 250ml", "Cawston Press Beetroot & Ginger Shots 500ml", "PG Tips 80 Tea Bags", "Birds Eye Garden Peas 800g").
+- Expand obvious UK supermarket receipt abbreviations only when unambiguous (e.g. "CHED" -> "Cheddar", "TOM" -> "Tomatoes") while keeping the exact printed text in rawLine.
+- Do NOT invent brands or pack sizes that are not visible on the receipt.
 Extract:
-- name: cleaned-up ingredient/food item name (e.g., "Free-Range Chicken Thighs 600g", "British Maris Piper Potatoes", "Tinned Chopped Tomatoes").
-- category: one of ["Produce", "Dairy & Eggs", "Meat & Fish", "Cupboard & Grains", "Sauces & Condiments", "Bakery", "Snacks"].
-- quantity: quantity or weight string.
-- price: approximate price with £ symbol if visible, or "N/A".`;
+- storeName: exact UK supermarket name printed on the receipt (include "Express" or "Local" if shown, e.g. "Tesco", "Tesco Express", "Sainsbury's", "Sainsbury's Local", "Asda", "Morrisons", "Waitrose", "Co-op", "Aldi", "Lidl", "Iceland", "M&S").
+- receiptDate: purchase date in YYYY-MM-DD format if visible, otherwise empty string.
+- items:
+  - name: full product name including brand, variant, and pack size if printed.
+  - rawLine: exact text as printed on the receipt line.
+  - packSize: pack weight, volume, or count if printed (e.g. "500ml", "400g", "80 pack", "4x415g"), or "".
+  - category: one of ["Produce", "Dairy & Eggs", "Meat & Fish", "Frozen", "Cupboard & Grains", "Sauces & Condiments", "Bakery", "Drinks & Snacks"].
+  - storageLocation: where this item belongs in a UK kitchen — strictly one of "fridge", "cupboard", or "freezer".
+  - quantity: quantity or weight string (e.g. "500ml", "2 x 400g", "1 pack").
+  - price: price with £ symbol if visible, or "N/A".`;
 
       parts.push({ text: prompt });
 
@@ -1590,11 +1621,17 @@ Extract:
                   type: Type.OBJECT,
                   properties: {
                     name: { type: Type.STRING },
+                    rawLine: { type: Type.STRING },
+                    packSize: { type: Type.STRING },
                     category: { type: Type.STRING },
+                    storageLocation: {
+                      type: Type.STRING,
+                      description: 'Must be "fridge", "cupboard", or "freezer"',
+                    },
                     quantity: { type: Type.STRING },
                     price: { type: Type.STRING },
                   },
-                  required: ['name', 'category', 'quantity'],
+                  required: ['name', 'category', 'storageLocation', 'quantity'],
                 },
               },
             },
@@ -1604,7 +1641,26 @@ Extract:
       });
 
       const parsed = JSON.parse(response.text || '{"items":[]}');
-      return res.json(parsed);
+      const snapshot = await cashbackService.getOffers().catch(() => ({
+        offers: [],
+        sources: [],
+        updatedAt: new Date().toISOString(),
+      }));
+      const cashbackMatch = matchReceiptToOffers(parsed.items || [], snapshot.offers, {
+        storeName: parsed.storeName,
+        receiptDate: parsed.receiptDate,
+      });
+      return res.json({
+        ...parsed,
+        cashback: {
+          offersChecked: snapshot.offers.length,
+          sources: snapshot.sources,
+          updatedAt: snapshot.updatedAt,
+          matchedItems: cashbackMatch.matchedItems,
+          totalSavings: cashbackMatch.totalPotentialSavings,
+          matchedPlatforms: cashbackMatch.matchedPlatformNames,
+        },
+      });
     } else if (type === 'recipe-photo' || type === 'recipe-text') {
       const prompt = `You are creating a structured Meal Card for "Dinner Spinner", a British dinner decider game.
 Analyze the uploaded photo (which may be a photo of a plated dish, a recipe book page, or hand-written recipe card) or the user's description: "${textPrompt || ''}".

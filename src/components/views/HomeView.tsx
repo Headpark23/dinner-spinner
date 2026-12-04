@@ -1,94 +1,121 @@
-import React, { useState } from 'react';
-import { ArrowRight, CheckCircle2, Vote } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRight, CheckCircle2, Flame, ShoppingBasket } from 'lucide-react';
 import { useDinner } from '../../context/DinnerContext';
+import { resolveMealPhoto } from '../../data/photos';
 import { CupboardSheet } from '../CupboardSheet';
 import { MealKitDealsCard } from '../DealsStrip';
 import { Sheet, cx } from '../ui';
 import { HOME_ACTIONS, type HomeAction } from './homeActions';
 
-const PhotoAction: React.FC<{
+function getTonightEyebrow(): string {
+  try {
+    const now = new Date();
+    const day = now.toLocaleDateString('en-GB', { weekday: 'long' });
+    const hour = now.getHours();
+    if (hour < 12) return `${day} kitchen`;
+    if (hour < 17) return `${day} dinner`;
+    return `${day} night`;
+  } catch {
+    return 'Tonight’s dinner';
+  }
+}
+
+/**
+ * Crisp Split Photo Card for the 6 lower kitchen tools:
+ * - Top: vibrant, un-washed, high-contrast food photography (zero muddy tint)
+ * - Bottom: clean warm-editorial card body with crisp title & live status
+ */
+const SplitPhotoTile: React.FC<{
   action: HomeAction;
   onClick: () => void;
-  size: 'hero' | 'wide' | 'tile';
   description?: string;
-  badge?: string;
-  className?: string;
-}> = ({ action, onClick, size, description = action.description, badge, className }) => {
+  pill?: { label: string; tone: 'tomato' | 'sage' | 'saffron' };
+}> = ({ action, onClick, description = action.description, pill }) => {
   const Icon = action.icon;
+
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={`${action.title}. ${description}`}
-      className={cx(
-        'group relative isolate w-full overflow-hidden border border-white/15 text-left text-white shadow-[0_9px_20px_-13px_rgba(25,18,12,0.8),inset_0_1px_0_rgba(255,255,255,0.25),inset_0_-3px_0_rgba(0,0,0,0.22)] outline-none transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(25,18,12,0.85),inset_0_1px_0_rgba(255,255,255,0.28),inset_0_-3px_0_rgba(0,0,0,0.2)] focus-visible:ring-3 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-0 active:scale-[0.985] active:shadow-[0_3px_8px_-5px_rgba(25,18,12,0.8),inset_0_2px_4px_rgba(0,0,0,0.25)]',
-        size === 'hero'
-          ? 'flex min-h-[96px] items-center gap-3 rounded-[24px] py-3.5 pl-4 pr-3.5'
-          : size === 'wide'
-            ? 'flex min-h-[64px] items-center gap-3 rounded-[20px] px-3.5 py-2.5'
-            : 'flex h-full min-h-[86px] flex-col justify-between gap-1.5 rounded-[20px] p-3 tall:p-3.5',
-        className
-      )}
+      className="group flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-line bg-card text-left shadow-[var(--shadow-card)] outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-elevated)] focus-visible:ring-3 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-0 active:scale-[0.985]"
     >
-      <img
-        src={action.photo}
-        alt=""
-        decoding="async"
-        className={cx('absolute inset-0 -z-20 h-full w-full scale-[1.02] object-cover transition-transform duration-500 group-hover:scale-[1.06]', action.imagePosition)}
-      />
-      <span className={cx('absolute inset-0 -z-10 bg-gradient-to-r', action.wash)} aria-hidden="true" />
-      <span className="absolute inset-0 -z-10 bg-[linear-gradient(105deg,rgba(0,0,0,.35)_0%,rgba(0,0,0,.08)_58%,rgba(0,0,0,.02)_100%)]" aria-hidden="true" />
+      {/* Un-washed, bright food photography */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-sunk">
+        <img
+          src={action.photo}
+          alt=""
+          decoding="async"
+          className={cx(
+            'h-full w-full object-cover saturate-[1.12] contrast-[1.04] transition-transform duration-500 ease-out group-hover:scale-[1.06]',
+            action.imagePosition || 'object-center'
+          )}
+        />
+        {/* Crisp top-left floating icon chip */}
+        <span
+          className={cx(
+            'absolute top-2.5 left-2.5 flex h-8 w-8 items-center justify-center rounded-xl shadow-[0_4px_12px_rgba(0,0,0,0.22)] ring-1 backdrop-blur-md transition-transform duration-200 group-hover:scale-105',
+            action.iconPlate
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
 
-      {size === 'hero' ? (
-        <>
-          <span className="relative min-w-0 flex-1">
-            {badge && <span className="mb-1 inline-flex rounded-full bg-white/16 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] ring-1 ring-white/20 backdrop-blur-sm">{badge}</span>}
-            <span className="block font-display text-[23px] font-semibold leading-tight drop-shadow-sm tall:text-[27px]">{action.title}</span>
-            <span className="mt-0.5 block text-[13px] leading-snug tall:mt-1 tall:text-[14px] text-white/84 line-clamp-2">{description}</span>
+        {/* Optional live status badge */}
+        {pill && (
+          <span
+            className={cx(
+              'absolute top-2.5 right-2.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold tracking-[0.01em] shadow-[0_4px_10px_rgba(0,0,0,0.22)] ring-1 ring-white/25',
+              pill.tone === 'tomato' && 'bg-tomato text-white',
+              pill.tone === 'sage' && 'bg-sage text-white',
+              pill.tone === 'saffron' && 'bg-saffron text-white'
+            )}
+          >
+            {pill.label}
           </span>
-          <span className={cx('relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ring-1 tall:h-20 tall:w-20 tall:rounded-[20px] shadow-sm backdrop-blur-[2px] transition-transform duration-200 group-hover:rotate-[-4deg]', action.iconPlate)}>
-            <Icon className="h-12 w-12 tall:h-15 tall:w-15" aria-hidden />
+        )}
+      </div>
+
+      {/* Clean editorial card surface */}
+      <div className="flex flex-1 flex-col justify-between gap-1 px-3 py-2.5 tall:px-3.5 tall:py-3">
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="truncate font-display text-[16px] font-semibold leading-tight tracking-[-0.015em] text-ink tall:text-[17px]">
+            {action.title}
           </span>
-        </>
-      ) : size === 'wide' ? (
-        <>
-          <span className={cx('relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 shadow-sm backdrop-blur-[2px]', action.iconPlate)}>
-            <Icon className="h-5 w-5" aria-hidden />
-          </span>
-          <span className="relative min-w-0 flex-1">
-            <span className="flex items-center gap-2">
-              <span className="font-display text-[18px] font-semibold leading-tight drop-shadow-sm">{action.title}</span>
-              {badge && <span className="inline-flex rounded-full bg-white/16 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.07em] ring-1 ring-white/20 backdrop-blur-sm">{badge}</span>}
-            </span>
-            <span className="mt-0.5 block truncate text-[12px] leading-snug text-white/84">{description}</span>
-          </span>
-          <ArrowRight className="relative h-5 w-5 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </>
-      ) : (
-        <>
-          <span className="relative flex items-center gap-2">
-            <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ring-1 shadow-sm backdrop-blur-[2px]', action.iconPlate)}>
-              <Icon className="h-4.5 w-4.5" aria-hidden />
-            </span>
-            <span className="min-w-0 font-display text-[16px] font-semibold leading-tight drop-shadow-sm tall:text-[17px]">{action.title}</span>
-          </span>
-          <span className="relative block truncate text-[11.5px] leading-snug text-white/84 tall:line-clamp-2 tall:whitespace-normal tall:text-[12px]">{description}</span>
-        </>
-      )}
+          <ArrowRight
+            className="h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-tomato"
+            aria-hidden="true"
+          />
+        </div>
+        <span className="line-clamp-2 text-[12px] leading-snug text-ink-2">
+          {description}
+        </span>
+      </div>
     </button>
   );
 };
 
 export const HomeView: React.FC = () => {
-  const { setActiveView, agreedMeal, proposedMeal, shoppingList, pantry } = useDinner();
+  const { setActiveView, agreedMeal, proposedMeal, shoppingList, pantry, freezer, cupboard } = useDinner();
   const [chefOpen, setChefOpen] = useState(false);
   const [boxesOpen, setBoxesOpen] = useState(false);
+  const [heroPhotoFailed, setHeroPhotoFailed] = useState(false);
 
   const spin = HOME_ACTIONS[0];
   const vote = HOME_ACTIONS[1];
   const tiles = HOME_ACTIONS.slice(2);
+  const SpinIcon = spin.icon;
+  const VoteIcon = vote.icon;
+
   const toBuy = shoppingList.filter((item) => !item.checked).length;
   const useNext = pantry.filter((item) => item.freshness === 'red').length;
+  const stockedCount = pantry.length + cupboard.filter((c) => !c.low).length + freezer.filter((f) => f.portions > 0).length;
+
+  const tonightEyebrow = useMemo(() => getTonightEyebrow(), []);
+
+  const spotlightMeal = agreedMeal || proposedMeal || null;
+  const resolvedHero = spotlightMeal ? resolveMealPhoto(spotlightMeal) : null;
+  const heroPhoto = !heroPhotoFailed && resolvedHero?.url ? resolvedHero.url : spin.photo;
 
   const open = (action: HomeAction) => {
     if (action.destination === 'ai-chef') setChefOpen(true);
@@ -96,55 +123,214 @@ export const HomeView: React.FC = () => {
     else setActiveView(action.destination);
   };
 
+  const spinTitle = agreedMeal ? agreedMeal.title : spin.title;
   const spinDescription = agreedMeal
-    ? `Tonight is sorted: ${agreedMeal.title}`
+    ? 'Tonight’s winner is locked in — tap to view or spin again.'
     : proposedMeal
-      ? `${proposedMeal.title} is waiting for the vote`
+      ? `${proposedMeal.title} is up for the family vote.`
       : spin.description;
+  const spinCta = agreedMeal ? 'View or spin again' : proposedMeal ? 'Spin another idea' : 'Spin now';
+  const heroBadge = agreedMeal
+    ? { label: 'Tonight is sorted', tone: 'sage' as const }
+    : proposedMeal
+      ? { label: 'Vote open', tone: 'tomato' as const }
+      : { label: 'Ready to spin', tone: 'glass' as const };
+
   const voteDescription = agreedMeal
     ? `Agreed: ${agreedMeal.title}`
     : proposedMeal
       ? `Vote now on ${proposedMeal.title}`
       : vote.description;
 
-  // Fill the screen below the header (61px) and main padding (52px, less the -4px pull-up),
-  // capped so desktop doesn't stretch. Spare height goes to the spin card and the tiles.
+  const hasLiveHooks = useNext > 0 || toBuy > 0 || Boolean(proposedMeal && !agreedMeal);
+
   return (
-    <div className="-mt-1 flex min-h-[min(calc(100dvh-109px),880px)] flex-col gap-2.5">
-      <section className="px-1" aria-labelledby="home-heading">
-        <p className="eyebrow text-tomato">Dinner, without the debate</p>
-        <h1 id="home-heading" className="mt-1 font-display text-[26px] font-semibold leading-[1.05] tracking-[-0.025em] text-ink text-balance">
-          Make dinner easier.
+    <div className="-mt-1 flex flex-col gap-3.5 pb-4">
+      {/* Editorial Masthead + Live Kitchen Hooks */}
+      <section className="px-0.5" aria-labelledby="home-heading">
+        <p className="eyebrow text-tomato">{tonightEyebrow}</p>
+        <h1
+          id="home-heading"
+          className="mt-0.5 font-display text-[28px] font-semibold leading-[1.06] tracking-[-0.025em] text-ink text-balance"
+        >
+          {agreedMeal ? 'Dinner is sorted.' : 'What’s for dinner?'}
         </h1>
-        <p className="mt-1 text-[13.5px] leading-snug text-ink-2">Spin, vote, cook and shop, all in one place.</p>
+
+        {hasLiveHooks && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Kitchen updates">
+            {proposedMeal && !agreedMeal && (
+              <button
+                type="button"
+                onClick={() => open(vote)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-tomato/25 bg-tomato-soft px-3 py-1 text-[12px] font-semibold text-tomato transition-colors hover:bg-tomato/15"
+              >
+                <span className="h-2 w-2 rounded-full bg-tomato animate-pulse" aria-hidden="true" />
+                Vote open: {proposedMeal.title}
+              </button>
+            )}
+            {useNext > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveView(2)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-saffron/30 bg-saffron-soft px-3 py-1 text-[12px] font-semibold text-saffron transition-colors hover:opacity-90"
+              >
+                <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {useNext} {useNext === 1 ? 'item' : 'items'} to use next
+              </button>
+            )}
+            {toBuy > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveView(6)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-sage/25 bg-sage-soft px-3 py-1 text-[12px] font-semibold text-sage transition-colors hover:opacity-90"
+              >
+                <ShoppingBasket className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {toBuy} on shopping list
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
-      <PhotoAction
-        action={spin}
+      {/* TALL FOOD-MAGAZINE HERO CARD */}
+      <button
+        type="button"
         onClick={() => open(spin)}
-        size="hero"
-        className="flex-[1_1_auto] max-h-[190px]"
-        description={spinDescription}
-        badge={agreedMeal ? 'Dinner agreed' : proposedMeal ? 'Vote open' : 'Kitchen open'}
-      />
+        aria-label={`${spinTitle}. ${spinDescription}`}
+        className="group relative isolate flex min-h-[244px] w-full flex-col justify-between overflow-hidden rounded-[28px] border border-black/10 bg-enamel p-4 text-left text-white shadow-[0_18px_38px_-16px_rgba(28,22,17,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] outline-none transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_46px_-16px_rgba(28,22,17,0.65)] focus-visible:ring-3 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-0 active:scale-[0.99] tall:min-h-[276px] tall:p-5"
+      >
+        {/* Crisp, un-washed, mouth-watering full-bleed food photo */}
+        <img
+          src={heroPhoto}
+          alt=""
+          decoding="async"
+          onError={() => setHeroPhotoFailed(true)}
+          className="absolute inset-0 -z-20 h-full w-full scale-[1.01] object-cover object-center saturate-[1.15] contrast-[1.05] transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+        />
+        {/* Bottom-only cinematic readability scrim — leaves top food photography 100% vivid */}
+        <span
+          className="absolute inset-0 -z-10 bg-gradient-to-t from-[#120d09]/92 via-[#120d09]/38 via-48% to-black/15"
+          aria-hidden="true"
+        />
 
-      <PhotoAction
-        action={vote}
+        {/* Top Row: Live Status Pill + Bespoke Fruit Machine Medallion */}
+        <div className="relative flex items-start justify-between gap-3">
+          <span
+            className={cx(
+              'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] shadow-sm backdrop-blur-md',
+              heroBadge.tone === 'sage' && 'bg-sage/95 text-white ring-1 ring-white/25',
+              heroBadge.tone === 'tomato' && 'bg-tomato/95 text-white ring-1 ring-white/25',
+              heroBadge.tone === 'glass' && 'bg-black/45 text-white ring-1 ring-white/25'
+            )}
+          >
+            <span
+              className={cx(
+                'h-1.5 w-1.5 rounded-full',
+                heroBadge.tone === 'tomato' ? 'bg-white animate-pulse' : 'bg-brass-bright'
+              )}
+              aria-hidden="true"
+            />
+            {heroBadge.label}
+          </span>
+
+          <span
+            className={cx(
+              'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ring-2 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.65)] transition-transform duration-300 group-hover:rotate-[-5deg] group-hover:scale-105 tall:h-16 tall:w-16',
+              spin.iconPlate
+            )}
+          >
+            <SpinIcon className="h-10 w-10 tall:h-12 tall:w-12" aria-hidden />
+          </span>
+        </div>
+
+        {/* Bottom Row: Bold Magazine Title + Primary Terracotta CTA */}
+        <div className="relative mt-auto pt-10">
+          <p className="font-display text-[29px] font-semibold leading-[1.04] tracking-[-0.025em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] tall:text-[33px]">
+            {spinTitle}
+          </p>
+          <p className="mt-1.5 max-w-[34ch] text-[13.5px] leading-snug text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.4)]">
+            {spinDescription}
+          </p>
+
+          <div className="mt-3.5 flex items-center gap-2.5">
+            <span className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-b from-[#d14830] to-[#b5321c] px-5 text-[14.5px] font-bold text-white shadow-[0_8px_20px_-6px_rgba(184,55,34,0.75),inset_0_1px_0_rgba(255,255,255,0.28)] transition-transform duration-150 group-hover:brightness-105">
+              <span>{spinCta}</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </div>
+        </div>
+      </button>
+
+      {/* FEATURED HORIZONTAL EDITORIAL CARD: VOTE TOGETHER */}
+      <button
+        type="button"
         onClick={() => open(vote)}
-        size="wide"
-        description={voteDescription}
-        badge={proposedMeal && !agreedMeal ? 'Needs your vote' : undefined}
-      />
+        aria-label={`${vote.title}. ${voteDescription}`}
+        className="group flex w-full items-center gap-3.5 overflow-hidden rounded-[22px] border border-line bg-card p-2.5 pr-3.5 text-left shadow-[var(--shadow-card)] outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-elevated)] focus-visible:ring-3 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-0 active:scale-[0.985]"
+      >
+        <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-[15px] bg-sunk">
+          <img
+            src={vote.photo}
+            alt=""
+            decoding="async"
+            className="h-full w-full object-cover saturate-[1.12] contrast-[1.04] transition-transform duration-500 group-hover:scale-[1.08]"
+          />
+          <span
+            className="absolute bottom-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-lg bg-tomato text-white shadow-sm"
+            aria-hidden="true"
+          >
+            <VoteIcon className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        </div>
 
-      <div className="grid flex-[3_1_auto] grid-cols-2 grid-rows-[repeat(3,minmax(min-content,1fr))] gap-2.5" aria-label="Dinner tools">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-display text-[18px] font-semibold leading-tight text-ink">
+              {vote.title}
+            </span>
+            {proposedMeal && !agreedMeal && (
+              <span className="inline-flex items-center rounded-full bg-tomato-soft px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.04em] text-tomato">
+                Needs your vote
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 truncate text-[12.5px] leading-snug text-ink-2">
+            {voteDescription}
+          </p>
+        </div>
+
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sunk text-ink-2 transition-colors group-hover:bg-tomato group-hover:text-white">
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </span>
+      </button>
+
+      {/* 6 CRISP SPLIT PHOTO CARDS (2-COLUMN EDITORIAL GRID) */}
+      <div className="grid grid-cols-2 gap-3" aria-label="Dinner tools">
         {tiles.map((action) => {
-          const description =
-            action.key === 'shopping' && toBuy > 0
-              ? `${toBuy} ${toBuy === 1 ? 'item' : 'items'} still to buy`
-              : action.key === 'pantry' && useNext > 0
-                ? `${useNext} ${useNext === 1 ? 'item needs' : 'items need'} using next`
-                : action.description;
-          return <PhotoAction key={action.key} action={action} onClick={() => open(action)} size="tile" description={description} />;
+          let description = action.description;
+          let pill: { label: string; tone: 'tomato' | 'sage' | 'saffron' } | undefined;
+
+          if (action.key === 'shopping' && toBuy > 0) {
+            description = `${toBuy} ${toBuy === 1 ? 'item' : 'items'} still to buy`;
+            pill = { label: `${toBuy} to buy`, tone: 'saffron' };
+          } else if (action.key === 'pantry' && useNext > 0) {
+            description = `${useNext} ${useNext === 1 ? 'item needs' : 'items need'} using next`;
+            pill = { label: `${useNext} use next`, tone: 'tomato' };
+          } else if (action.key === 'pantry' && stockedCount > 0) {
+            pill = { label: `${stockedCount} stocked`, tone: 'sage' };
+          } else if (action.key === 'ai-chef' && stockedCount > 0) {
+            pill = { label: 'From stock', tone: 'tomato' };
+          }
+
+          return (
+            <SplitPhotoTile
+              key={action.key}
+              action={action}
+              onClick={() => open(action)}
+              description={description}
+              pill={pill}
+            />
+          );
         })}
       </div>
 

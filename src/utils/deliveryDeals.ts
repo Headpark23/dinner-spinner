@@ -104,6 +104,11 @@ const ALLOWED_AFFILIATE_HOST_SUFFIXES = [
   'mindfulchef.com',
   'shopmium.com',
   'checkoutsmart.com',
+  'greenjinn.com',
+  'topcashback.co.uk',
+  'quidco.com',
+  'shoppixapp.com',
+  'storewards.co',
   'jamdoughnut.com',
 ];
 

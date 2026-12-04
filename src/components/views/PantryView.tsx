@@ -1,13 +1,15 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CupboardPanel } from '../CupboardPanel';
 import {
   CashbackItemBadge,
   CashbackOfferSheet,
   CashbackSavingsBanner,
+  ReceiptCashbackSheet,
   ReceiptChecklistSheet,
   ReceiptReminderBar,
+  type ReceiptCashbackSummary,
 } from '../CashbackRadar';
-import { matchOffersToList, type CashbackOffer } from '../../utils/matchOffersToList.js';
+import { matchOffersToList, matchReceiptToOffers, type CashbackOffer } from '../../utils/matchOffersToList.js';
 import { preparePhotoForUpload } from '../../utils/shrinkImage';
 import { splitReceiptItems } from '../../utils/storeCupboard';
 import { useDinner } from '../../context/DinnerContext';
@@ -259,9 +261,32 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
   const [copiedShopping, setCopiedShopping] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [cashbackBannerDismissed, setCashbackBannerDismissed] = useState(false);
+  const [liveCashbackOffers, setLiveCashbackOffers] = useState<CashbackOffer[]>([]);
   const [activeCashbackItem, setActiveCashbackItem] = useState<{ itemName: string; offers: CashbackOffer[] } | null>(null);
   const [receiptChecklistOpen, setReceiptChecklistOpen] = useState(false);
-  const cashbackSummary = useMemo(() => matchOffersToList(shoppingList), [shoppingList]);
+  const [receiptCashbackResult, setReceiptCashbackResult] = useState<ReceiptCashbackSummary | null>(null);
+  const [receiptCashbackOpen, setReceiptCashbackOpen] = useState(false);
+  const cashbackSummary = useMemo(
+    () => matchOffersToList(shoppingList, liveCashbackOffers),
+    [shoppingList, liveCashbackOffers]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/cashback/offers')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.offers)) {
+          setLiveCashbackOffers(data.offers);
+        }
+      })
+      .catch(() => {
+        // Offline or upstream unavailable: keep empty array (never show sample offers).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [usedTodayOpen, setUsedTodayOpen] = useState(false);
   const [usedTodayInitial, setUsedTodayInitial] = useState<UsedTodayInitialMeal | null>(null);
 
@@ -345,8 +370,8 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
       );
       setActiveTab('cupboard');
     } else if (type === 'scan-receipt' && data.items) {
-      // Tins, jars, sauces and dry goods go in the cupboard; fresh and chilled items go in the fridge.
-      const { cupboard: cupboardBatch, fridge: fridgeBatch } = splitReceiptItems<any>(data.items);
+      // Route scanned supermarket receipt items into fridge, store cupboard, and freezer.
+      const { cupboard: cupboardBatch, fridge: fridgeBatch, freezer: freezerBatch } = splitReceiptItems<any>(data.items);
       if (cupboardBatch.length) {
         addCupboardItems(cupboardBatch.map((item: any) => ({ name: item.name, quantity: item.quantity })));
       }
@@ -358,19 +383,68 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
           quantity: item.quantity || '1',
         })
       );
-      const total = fridgeBatch.length + cupboardBatch.length;
-      const where =
-        fridgeBatch.length && cupboardBatch.length
-          ? ` (${fridgeBatch.length} to fridge, ${cupboardBatch.length} to cupboard)`
-          : cupboardBatch.length
-            ? ' to the cupboard'
-            : ' to the fridge';
+      freezerBatch.forEach((item: any) =>
+        addFreezerItem({
+          name: item.name,
+          portions: 1,
+          note: item.quantity || (data.storeName ? `From ${data.storeName} receipt` : 'From receipt'),
+        })
+      );
+      const total = fridgeBatch.length + cupboardBatch.length + freezerBatch.length;
+      const destParts: string[] = [];
+      if (fridgeBatch.length) destParts.push(`${fridgeBatch.length} to fridge`);
+      if (cupboardBatch.length) destParts.push(`${cupboardBatch.length} to cupboard`);
+      if (freezerBatch.length) destParts.push(`${freezerBatch.length} to freezer`);
+      const where = destParts.length ? ` (${destParts.join(', ')})` : '';
+
+      const serverCb = data.cashback;
+      const fallbackMatch = !serverCb
+        ? matchReceiptToOffers(data.items, liveCashbackOffers, {
+            storeName: data.storeName,
+            receiptDate: data.receiptDate,
+          })
+        : null;
+      const matchedItems = serverCb?.matchedItems ?? fallbackMatch?.matchedItems ?? [];
+      const totalSavings = serverCb?.totalSavings ?? fallbackMatch?.totalPotentialSavings ?? 0;
+      const matchedPlatforms = serverCb?.matchedPlatforms ?? fallbackMatch?.matchedPlatformNames ?? [];
+      const offersChecked = serverCb?.offersChecked ?? liveCashbackOffers.length;
+      const sources = serverCb?.sources ?? [];
+
+      const cashbackNote =
+        matchedItems.length > 0
+          ? totalSavings > 0
+            ? ` · £${Number(totalSavings).toFixed(2)} exact cashback matched!`
+            : ` · ${matchedItems.length} exact cashback ${matchedItems.length === 1 ? 'offer' : 'offers'} matched!`
+          : '';
+
       flash(
         total
-          ? `Added ${total} ${total === 1 ? 'item' : 'items'}${where} from ${data.storeName || 'your receipt'}${note}.`
-          : `Couldn’t find any food items on that receipt${note}.`
+          ? `Added ${total} ${total === 1 ? 'item' : 'items'}${where} from ${data.storeName || 'your receipt'}${cashbackNote}`
+          : 'Couldn’t find any food items on that receipt.'
       );
-      setActiveTab(fridgeBatch.length === 0 && cupboardBatch.length > 0 ? 'cupboard' : 'fridge');
+
+      if (total > 0) {
+        setReceiptCashbackResult({
+          storeName: data.storeName,
+          receiptDate: data.receiptDate,
+          addedCounts: {
+            fridge: fridgeBatch.length,
+            cupboard: cupboardBatch.length,
+            freezer: freezerBatch.length,
+          },
+          offersChecked,
+          sources,
+          matchedItems,
+          totalSavings,
+          matchedPlatforms,
+        });
+        setReceiptCashbackOpen(true);
+      }
+
+      if (fridgeBatch.length > 0) setActiveTab('fridge');
+      else if (cupboardBatch.length > 0) setActiveTab('cupboard');
+      else if (freezerBatch.length > 0) setActiveTab('freezer');
+      else setActiveTab('fridge');
     } else if ((type === 'recipe-photo' || type === 'recipe-text') && data.meal) {
       applyDraft(
         {
@@ -621,7 +695,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
   const allScanRows: { type: ScanType; icon: React.ReactNode; title: string; body: string }[] = [
     { type: 'snap-fridge', icon: <Camera className="h-5 w-5" />, title: 'Photo of the fridge', body: 'Adds what it sees, with a freshness guess.' },
     { type: 'snap-cupboard', icon: <Package className="h-5 w-5" />, title: 'Photo of the cupboard', body: 'Lists your tins, jars, sauces and spices.' },
-    { type: 'scan-receipt', icon: <Receipt className="h-5 w-5" />, title: 'Supermarket receipt', body: 'Adds the food lines from your shop.' },
+    { type: 'scan-receipt', icon: <Receipt className="h-5 w-5" />, title: 'Supermarket receipt', body: 'Adds items to fridge, cupboard & freezer and checks live UK cashback.' },
     { type: 'recipe-photo', icon: <BookOpen className="h-5 w-5" />, title: 'Recipe page or plate', body: 'Turns it into a recipe with a timeline.' },
   ];
   // Recipe photos now live in the "Add a recipe" panel with the other ways in.
@@ -653,7 +727,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                         >
                           Choose a photo
                         </button>
-                        {row.type !== 'recipe-photo' && (
+                        {row.type !== 'recipe-photo' && row.type !== 'scan-receipt' && (
                           <button
                             type="button"
                             disabled={!!analyzing}
@@ -675,6 +749,15 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                 <span className="font-semibold">Working on it. Please wait, this can take up to a minute.</span>{' '}
                 {analyzeTry > 1 ? `The reader is busy, so we're trying again (go ${analyzeTry} of 3). ` : ''}Keep this screen open until it finishes.
               </p>
+            )}
+            {receiptCashbackResult && (
+              <Button variant="secondary" block onClick={() => setReceiptCashbackOpen(true)}>
+                <Receipt className="h-4 w-4 text-sage" />
+                View last receipt cashback check
+                {receiptCashbackResult.matchedItems.length > 0
+                  ? ` (${receiptCashbackResult.matchedItems.length} ${receiptCashbackResult.matchedItems.length === 1 ? 'match' : 'matches'})`
+                  : ''}
+              </Button>
             )}
     </div>
   );
@@ -1790,16 +1873,16 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                     variant="success"
                     disabled={gotIt.length === 0}
                     onClick={() => {
-                      const { cupboard: cb, fridge: fr } = splitReceiptItems(gotIt);
+                      const { cupboard: cb, fridge: fr, freezer: fz } = splitReceiptItems(gotIt);
                       if (cb.length) addCupboardItems(cb.map((i) => ({ name: i.name })));
                       fr.forEach((i) => addPantryItem({ name: i.name, category: 'Shopping', freshness: 'green', quantity: '' }));
+                      fz.forEach((i) => addFreezerItem({ name: i.name, portions: 1, note: 'From shopping list' }));
                       clearCheckedShopping();
-                      const detail =
-                        fr.length && cb.length
-                          ? ` (${fr.length} in fridge, ${cb.length} in cupboard)`
-                          : cb.length
-                            ? ' in the cupboard'
-                            : ' in the fridge';
+                      const destParts: string[] = [];
+                      if (fr.length) destParts.push(`${fr.length} in fridge`);
+                      if (cb.length) destParts.push(`${cb.length} in cupboard`);
+                      if (fz.length) destParts.push(`${fz.length} in freezer`);
+                      const detail = destParts.length ? ` (${destParts.join(', ')})` : '';
                       flash(`Put ${gotIt.length} ${gotIt.length === 1 ? 'item' : 'items'} away${detail}.`);
                     }}
                   >
@@ -1822,12 +1905,6 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                 onOpen={() => setReceiptChecklistOpen(true)}
               />
             )}
-            <CashbackOfferSheet
-              isOpen={!!activeCashbackItem}
-              onClose={() => setActiveCashbackItem(null)}
-              itemName={activeCashbackItem?.itemName ?? ''}
-              offers={activeCashbackItem?.offers ?? []}
-            />
             <ReceiptChecklistSheet
               isOpen={receiptChecklistOpen}
               onClose={() => setReceiptChecklistOpen(false)}
@@ -2034,6 +2111,21 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
           initialMeal={usedTodayInitial}
         />
       )}
+      <ReceiptCashbackSheet
+        isOpen={receiptCashbackOpen}
+        onClose={() => setReceiptCashbackOpen(false)}
+        summary={receiptCashbackResult}
+        onSelectOffer={(itemName, offers) => {
+          setReceiptCashbackOpen(false);
+          setActiveCashbackItem({ itemName, offers });
+        }}
+      />
+      <CashbackOfferSheet
+        isOpen={!!activeCashbackItem}
+        onClose={() => setActiveCashbackItem(null)}
+        itemName={activeCashbackItem?.itemName ?? ''}
+        offers={activeCashbackItem?.offers ?? []}
+      />
     </div>
   );
 };

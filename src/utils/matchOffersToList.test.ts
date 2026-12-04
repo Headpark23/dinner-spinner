@@ -2,121 +2,248 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   matchOffersToList,
+  matchReceiptToOffers,
   formatGBP,
+  formatOfferReward,
   formatPlatformList,
   formatUkExpiryDate,
+  type CashbackOffer,
 } from './matchOffersToList.js';
 import {
   AFFILIATE_PLATFORMS,
+  ANY_RECEIPT_PLATFORMS,
+  APP_ONLY_CASHBACK_PLATFORMS,
   buildAndroidIntentUrl,
   getPlatformLinkProps,
 } from '../config/affiliateConfig.js';
+import { isAllowedAffiliateUrl } from './deliveryDeals';
+import { splitReceiptItems } from './storeCupboard';
+import {
+  parseCheckoutSmartDealsHtml,
+  parseShopmiumDetailHtml,
+  parseShopmiumIndexHtml,
+} from '../server/cashbackFeed';
 
-test('matches only shopping items that identify the offer brand, variant, and pack size', () => {
-  const list = [
-    { id: '1', name: 'Napolina Bronze Die Spaghetti', quantity: '500g', checked: false },
-    { id: '2', name: 'Cathedral City Mature CHEDDAR', quantity: '350g', checked: true },
-    { id: '3', name: 'Spring onions', checked: false },
-  ];
+const LIVE_FIXTURE_OFFERS: CashbackOffer[] = [
+  {
+    id: 'cs-41244',
+    productName: 'Cawston Press beetroot&ginger shots 500ml',
+    validProducts: ['Cawston Press beetroot & ginger shots 500ml'],
+    cashbackAmount: 2.5,
+    rewardLabel: '£2.50',
+    platform: 'checkoutsmart',
+    validSupermarkets: ['Tesco'],
+    expiryDate: '2027-01-31',
+    notes: '1 claim per account. Excludes Tesco Express.',
+    offerUrl: 'https://checkoutsmart.com/deals',
+  },
+  {
+    id: 'sm-64238',
+    productName: 'Arla Big Milk vitamin enriched 1yr+',
+    validProducts: ['Arla Big Milk 250ml'],
+    cashbackAmount: 0.85,
+    rewardLabel: '50% off (up to £0.85)',
+    platform: 'shopmium',
+    validSupermarkets: ["Sainsbury's", 'Asda', 'Morrisons', 'Ocado'],
+    expiryDate: '2027-01-31',
+    notes: '50% cashback on 1 product.',
+    offerUrl: 'https://offers.shopmium.com/uk/n/arla-big-milk-vitamin-enriched-1yr-2',
+  },
+  {
+    id: 'sm-64330',
+    productName: 'PG Tips 80 Tea Bags',
+    validProducts: ['PG Tips 80 x Original Black Tea Bags 250g'],
+    cashbackAmount: 1.0,
+    rewardLabel: '£1.00',
+    platform: 'shopmium',
+    validSupermarkets: ['Tesco', "Sainsbury's", 'Asda', 'Morrisons', 'Waitrose', 'Co-op'],
+    expiryDate: '2026-12-01',
+    notes: 'Try 1 product for £1.00.',
+    offerUrl: 'https://offers.shopmium.com/uk/n/pg-tips-80-tea-bags',
+  },
+];
 
-  const result = matchOffersToList(list);
-
-  assert.equal(result.matchedItems.length, 2);
-  assert.ok(result.matchesByItemId['1']);
-  assert.equal(result.matchesByItemId['1'][0].platform, 'shopmium');
-  assert.ok(result.matchesByItemId['2']);
-  assert.equal(result.matchesByItemId['2'][0].platform, 'checkoutsmart');
-  assert.equal(result.matchesByItemId['3'], undefined);
-  assert.equal(result.totalPotentialSavings, 2.25);
-  assert.equal(result.checkedMatchedItems.length, 1);
-  assert.equal(result.checkedPotentialSavings, 1.25);
-  assert.deepEqual(result.checkedPlatformNames, ['CheckoutSmart']);
-});
-
-test('does not confirm generic or wrong-variant cashback matches', () => {
-  const list = [
-    { id: 'beans', name: 'Black Beans', quantity: '400g tin', checked: false },
-    { id: 'microwave-rice', name: 'Microwave Rice', quantity: '500g', checked: false },
-    { id: 'wrong-pack', name: 'Tilda Pure Basmati Rice', quantity: '250g', checked: false },
-  ];
-
-  const result = matchOffersToList(list);
+test('never falls back to static sample data when no live offers are supplied', () => {
+  const result = matchOffersToList([
+    { id: '1', name: 'Napolina Bronze Die Spaghetti', quantity: '500g', checked: true },
+    { id: '2', name: 'Cathedral City Mature Cheddar', quantity: '350g', checked: true },
+  ]);
 
   assert.equal(result.matchedItems.length, 0);
   assert.equal(result.totalPotentialSavings, 0);
   assert.deepEqual(result.matchesByItemId, {});
 });
 
-test('confirms a genuine cashback match with the accepted variant and pack size', () => {
-  const result = matchOffersToList([
-    { id: 'rice', name: 'Tilda Pure Basmati Rice', quantity: '500g', checked: false },
-  ]);
+test('matches only exact brand, product, pack size, store, and non-expired live offers', () => {
+  const receipt = [
+    { id: 'r1', name: 'Cawston Press Beetroot & Ginger Shots', packSize: '500ml', quantity: '500ml' },
+    { id: 'r2', name: 'Cawston Press Beetroot & Ginger Shots', packSize: '250ml', quantity: '250ml' },
+    { id: 'r3', name: 'Beetroot & Ginger Shots 500ml', quantity: '500ml' },
+    { id: 'r4', name: 'Arla Big Milk 250ml', quantity: '250ml' }, // Not valid at Tesco
+    { id: 'r5', name: 'PG Tips 80 Original Black Tea Bags 250g', quantity: '250g' }, // Expired on 2026-12-04
+    { id: 'r6', name: 'Cawston Press Beetroot & Ginger Shots 500ml REDUCED TO CLEAR', quantity: '500ml' },
+  ];
 
-  assert.equal(result.matchedItems.length, 1);
-  assert.equal(result.matchesByItemId.rice[0].productName, 'Tilda Pure Basmati Rice 500g');
-  assert.equal(result.totalPotentialSavings, 0.85);
+  const tescoResult = matchReceiptToOffers(receipt, LIVE_FIXTURE_OFFERS, {
+    storeName: 'Tesco Extra',
+    receiptDate: '2026-12-04',
+  });
+
+  assert.equal(tescoResult.matchedItems.length, 1);
+  assert.equal(tescoResult.matchedItems[0].item.id, 'r1');
+  assert.equal(tescoResult.matchedItems[0].bestOffer.id, 'cs-41244');
+  assert.equal(tescoResult.totalPotentialSavings, 2.5);
+  assert.deepEqual(tescoResult.matchedPlatformNames, ['CheckoutSmart']);
+
+  // Respects explicit Tesco Express exclusion in notes
+  const expressResult = matchReceiptToOffers([receipt[0]], LIVE_FIXTURE_OFFERS, {
+    storeName: 'Tesco Express',
+    receiptDate: '2026-12-04',
+  });
+  assert.equal(expressResult.matchedItems.length, 0);
+
+  // Valid at Sainsbury's for Arla Big Milk 250ml, rejects 1L pack size
+  const sainsburysResult = matchReceiptToOffers(
+    [
+      { id: 's1', name: 'Arla Big Milk 250ml', quantity: '250ml' },
+      { id: 's2', name: 'Arla Big Milk 1L', quantity: '1L' },
+      { id: 's3', name: 'Arla Cravendale Whole Milk 250ml', quantity: '250ml' },
+    ],
+    LIVE_FIXTURE_OFFERS,
+    { storeName: "Sainsbury's", receiptDate: '2026-12-04' }
+  );
+  assert.equal(sainsburysResult.matchedItems.length, 1);
+  assert.equal(sainsburysResult.matchedItems[0].item.id, 's1');
+  assert.equal(sainsburysResult.totalPotentialSavings, 0.85);
 });
 
 test('deduplicates identical offer IDs when computing totalPotentialSavings', () => {
-  const list = [
-    { id: '1', name: 'Napolina Spaghetti', quantity: '500g', checked: true },
-    { id: '2', name: 'Napolina Penne', quantity: '500g', checked: true },
-  ];
-
-  const result = matchOffersToList(list);
+  const result = matchReceiptToOffers(
+    [
+      { id: '1', name: 'Cawston Press Beetroot and Ginger Shots 500ml' },
+      { id: '2', name: 'Cawston Press Beetroot & Ginger Shots 0.5L' },
+    ],
+    LIVE_FIXTURE_OFFERS,
+    { storeName: 'Tesco', receiptDate: '2026-12-04' }
+  );
 
   assert.equal(result.matchedItems.length, 2);
-  assert.equal(result.totalPotentialSavings, 1.0);
-  assert.equal(result.checkedPotentialSavings, 1.0);
-  assert.deepEqual(result.checkedPlatformNames, ['Shopmium']);
+  assert.equal(result.totalPotentialSavings, 2.5);
 });
 
-test('handles empty list safely', () => {
-  const result = matchOffersToList([]);
-  assert.equal(result.matchedItems.length, 0);
-  assert.equal(result.totalPotentialSavings, 0);
-  assert.equal(result.checkedMatchedItems.length, 0);
-  assert.equal(result.checkedPotentialSavings, 0);
-  assert.deepEqual(result.checkedPlatformNames, []);
+test('parses CheckoutSmart and Shopmium live HTML accurately', () => {
+  const csHtml = `
+    <div id="deals">
+      <div class="deal" id="deal_99123">
+        <div class="left_column"><div class="main-image"><img src="https://cdn5.checkoutsmart.com/products/test.jpg"></div></div>
+        <div class="right_column">
+          <span class="reward-top-text"></span>
+          <span class="reward-text">£1.50</span>
+          <div class="time-left-text"><p>4 days</p></div>
+          <div class="claims-left-text"><p>1 claim</p></div>
+        </div>
+        <div class="title-text">Mutti Polpa Chopped Tomatoes 400g</div>
+        <div class="hidden-content">
+          <div class="retailer">Tesco, Tesco.com</div>
+          <div class="retailer">Sainsbury's</div>
+          <ul class="valid-product-list"><li>Mutti Polpa Finely Chopped Tomatoes 400g</li></ul>
+          <p class="terms">- Find in the tinned aisle.</p>
+        </div>
+      </div>
+    </div>
+  `;
+  const csOffers = parseCheckoutSmartDealsHtml(csHtml, new Date('2026-12-04T12:00:00Z'));
+  assert.equal(csOffers.length, 1);
+  assert.equal(csOffers[0].id, 'cs-99123');
+  assert.equal(csOffers[0].cashbackAmount, 1.5);
+  assert.equal(csOffers[0].expiryDate, '2026-12-08');
+  assert.deepEqual(csOffers[0].validSupermarkets, ['Tesco', "Sainsbury's"]);
+  assert.deepEqual(csOffers[0].validProducts, ['Mutti Polpa Finely Chopped Tomatoes 400g']);
+
+  const smIndexHtml = `
+    <div class="nodesFilterList-item" data-tab="tesco" data-tab-id="50">Tesco</div>
+    <div class="nodesFilterList-item" data-tab="asda" data-tab-id="59">Asda</div>
+    <li class="nodesListItem" data-offer-id="777" data-tab-id="50">
+      <a href="https://offers.shopmium.com/uk/n/test-offer">
+        <span class="offer-end">5d</span>
+        <h3>Oatly Barista 1L</h3>
+      </a>
+    </li>
+    <li class="nodesListItem" data-offer-id="777" data-tab-id="59">
+      <a href="https://offers.shopmium.com/uk/n/test-offer"><h3>Oatly Barista 1L</h3></a>
+    </li>
+  `;
+  const stubs = parseShopmiumIndexHtml(smIndexHtml, new Date('2026-12-04T12:00:00Z'));
+  assert.equal(stubs.length, 1);
+  assert.deepEqual(stubs[0].validSupermarkets, ['Tesco', 'Asda']);
+
+  const smDetailHtml = `
+    <div class="Offers-RebateLine"><span class="Offers-RebateLine--highlight">50% *</span> OFF £1.10</div>
+    <h2>Offer terms and conditions</h2>
+    <p>Offer '50% OFF': 50% cashback on 1 product. Offer valid from 01/12/2026 at 7:00 to 15/12/2026 at 23:59, at Tesco, Asda &amp; Waitrose ONLY. Eligible product(s) are as follows: - Oatly Barista Edition Oat Drink 1L (£2.20) This offer cannot be used with other promos.</p>
+  `;
+  const smOffer = parseShopmiumDetailHtml(stubs[0], smDetailHtml);
+  assert.ok(smOffer);
+  assert.equal(smOffer.id, 'sm-777');
+  assert.equal(smOffer.cashbackAmount, 1.1);
+  assert.equal(smOffer.rewardLabel, '50% off (up to £1.10)');
+  assert.equal(smOffer.expiryDate, '2026-12-15');
+  assert.deepEqual(smOffer.validSupermarkets, ['Tesco', 'Asda', 'Waitrose']);
+  assert.deepEqual(smOffer.validProducts, ['Oatly Barista Edition Oat Drink 1L']);
 });
 
-test('formats GBP, platform lists, and UK expiry dates cleanly', () => {
+test('splitReceiptItems routes items cleanly to fridge, cupboard, and freezer', () => {
+  const split = splitReceiptItems([
+    { name: 'British Chicken Breast 500g', category: 'Meat & Fish', storageLocation: 'fridge' },
+    { name: 'Mutti Chopped Tomatoes 400g', category: 'Cupboard & Grains', storageLocation: 'cupboard' },
+    { name: 'Birds Eye Garden Peas 800g', category: 'Frozen', storageLocation: 'freezer' },
+    { name: 'Ben & Jerrys Cookie Dough Ice Cream 465ml', category: 'Snacks' },
+    { name: 'Filippo Berio Olive Oil 500ml', category: 'Other' },
+  ]);
+
+  assert.deepEqual(split.fridge.map((x) => x.name), ['British Chicken Breast 500g']);
+  assert.deepEqual(split.cupboard.map((x) => x.name), ['Mutti Chopped Tomatoes 400g', 'Filippo Berio Olive Oil 500ml']);
+  assert.deepEqual(split.freezer.map((x) => x.name), [
+    'Birds Eye Garden Peas 800g',
+    'Ben & Jerrys Cookie Dough Ice Cream 465ml',
+  ]);
+});
+
+test('formats GBP, reward labels, platform lists, and UK expiry dates cleanly', () => {
   assert.equal(formatGBP(1), '£1.00');
   assert.equal(formatGBP(2.75), '£2.75');
+  assert.equal(formatOfferReward(LIVE_FIXTURE_OFFERS[1]), '50% off (up to £0.85)');
   assert.equal(formatPlatformList(['Shopmium']), 'Shopmium');
   assert.equal(formatPlatformList(['Shopmium', 'CheckoutSmart']), 'Shopmium & CheckoutSmart');
-  assert.equal(
-    formatPlatformList(['Shopmium', 'CheckoutSmart', 'JamDoughnut']),
-    'Shopmium, CheckoutSmart & JamDoughnut'
-  );
   assert.equal(formatUkExpiryDate('2027-01-31'), '31 Jan 2027');
 });
 
-test('builds Android intent:// deep links with web fallback and keeps HTTPS Universal Links on iOS/desktop', () => {
+test('configures all 8 UK cashback affiliate platforms with allowlisted URLs and mobile deep links', () => {
+  assert.equal(Object.keys(AFFILIATE_PLATFORMS).length, 8);
+  assert.equal(ANY_RECEIPT_PLATFORMS.length, 2);
+  assert.equal(APP_ONLY_CASHBACK_PLATFORMS.length, 4);
+
+  for (const platform of Object.values(AFFILIATE_PLATFORMS)) {
+    assert.ok(isAllowedAffiliateUrl(platform.affiliateUrl), `Allowlist should permit ${platform.affiliateUrl}`);
+  }
+
   const androidUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/128.0.0.0 Mobile Safari/537.36';
   const iosUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
 
   const shopmiumAndroid = getPlatformLinkProps(AFFILIATE_PLATFORMS.shopmium, androidUa);
   assert.ok(shopmiumAndroid.href.startsWith('intent://www.shopmium.com/'));
   assert.ok(shopmiumAndroid.href.includes('package=com.shopmium'));
-  assert.ok(shopmiumAndroid.href.includes('S.browser_fallback_url=https%3A%2F%2Fwww.shopmium.com'));
   assert.equal(shopmiumAndroid.target, undefined);
   assert.equal(shopmiumAndroid.rel, 'noopener noreferrer sponsored');
 
-  const checkoutAndroid = buildAndroidIntentUrl(
-    AFFILIATE_PLATFORMS.checkoutsmart.affiliateUrl,
-    AFFILIATE_PLATFORMS.checkoutsmart.androidPackage
-  );
-  assert.ok(checkoutAndroid.includes('package=com.checkoutsmart.checkoutsmart'));
+  const trackedIos = getPlatformLinkProps(AFFILIATE_PLATFORMS.checkoutsmart, iosUa, { trackClicks: true });
+  assert.ok(trackedIos.href.startsWith('/api/deals/click?'));
+  assert.ok(trackedIos.href.includes('provider=checkoutsmart'));
+  assert.equal(trackedIos.target, '_blank');
 
-  const jamAndroid = buildAndroidIntentUrl(
-    AFFILIATE_PLATFORMS.jamdoughnut.affiliateUrl,
-    AFFILIATE_PLATFORMS.jamdoughnut.androidPackage
+  const greenjinnAndroid = buildAndroidIntentUrl(
+    AFFILIATE_PLATFORMS.greenjinn.affiliateUrl,
+    AFFILIATE_PLATFORMS.greenjinn.androidPackage
   );
-  assert.ok(jamAndroid.includes('package=com.jamdoughnut.app'));
-
-  const shopmiumIos = getPlatformLinkProps(AFFILIATE_PLATFORMS.shopmium, iosUa);
-  assert.equal(shopmiumIos.href, AFFILIATE_PLATFORMS.shopmium.affiliateUrl);
-  assert.equal(shopmiumIos.target, '_blank');
-  assert.equal(shopmiumIos.rel, 'noopener noreferrer sponsored');
+  assert.ok(greenjinnAndroid.includes('package=com.greenjinn.greenjinn'));
 });

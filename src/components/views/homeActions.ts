@@ -14,6 +14,7 @@ export interface HomeAction {
   icon: LucideIcon | ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   wash: string;
   iconPlate: string;
+  accentBadge: string;
   imagePosition?: string;
 }
 
@@ -25,8 +26,9 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_veg_couscous.webp',
     destination: 0,
     icon: FruitMachineIcon,
-    wash: 'from-[#102e25]/98 via-[#174535]/87 to-[#174535]/35',
-    iconPlate: 'bg-[#fff4d7] text-[#164234] ring-[#d2a85e]/70',
+    wash: 'from-black/80 via-black/28 to-transparent',
+    iconPlate: 'bg-[#fff6df] text-[#164234] ring-[#d2a85e]/75',
+    accentBadge: 'bg-tomato text-white',
     imagePosition: 'object-center',
   },
   {
@@ -36,8 +38,9 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_chicken_fajitas.webp',
     destination: 3,
     icon: UsersRound,
-    wash: 'from-[#63251f]/96 via-[#9d3f31]/79 to-[#9d3f31]/30',
-    iconPlate: 'bg-white/18 text-white ring-white/30',
+    wash: 'from-black/55 via-transparent to-transparent',
+    iconPlate: 'bg-tomato text-white ring-tomato/20',
+    accentBadge: 'bg-tomato-soft text-tomato',
     imagePosition: 'object-center',
   },
   {
@@ -47,8 +50,9 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_beef_wellington.webp',
     destination: 'ai-chef',
     icon: ChefHat,
-    wash: 'from-[#53231b]/97 via-[#8a3929]/78 to-[#8a3929]/27',
-    iconPlate: 'bg-[#fff2dc]/18 text-white ring-white/25',
+    wash: 'from-black/35 to-transparent',
+    iconPlate: 'bg-white/95 text-[#9d2c19] ring-black/10',
+    accentBadge: 'bg-tomato-soft text-tomato',
   },
   {
     key: 'recipes',
@@ -57,8 +61,9 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_shakshuka.webp',
     destination: 5,
     icon: BookOpen,
-    wash: 'from-[#243d2b]/97 via-[#3f6948]/78 to-[#3f6948]/26',
-    iconPlate: 'bg-white/17 text-white ring-white/25',
+    wash: 'from-black/35 to-transparent',
+    iconPlate: 'bg-white/95 text-[#2c593c] ring-black/10',
+    accentBadge: 'bg-sage-soft text-sage',
   },
   {
     key: 'shopping',
@@ -67,18 +72,20 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_biryani.webp',
     destination: 6,
     icon: ShoppingBasket,
-    wash: 'from-[#6c4318]/97 via-[#9e6d28]/77 to-[#9e6d28]/25',
-    iconPlate: 'bg-white/17 text-white ring-white/25',
+    wash: 'from-black/35 to-transparent',
+    iconPlate: 'bg-white/95 text-[#8f5b0c] ring-black/10',
+    accentBadge: 'bg-saffron-soft text-saffron',
   },
   {
     key: 'pantry',
     title: 'Kitchen pantry',
-    description: 'See what is fresh, stocked or running low',
+    description: 'Fridge, cupboard, freezer & receipt scan',
     photo: '/photos/w_chana_masala.webp',
     destination: 2,
     icon: CookingPot,
-    wash: 'from-[#2d3926]/97 via-[#57633a]/78 to-[#57633a]/25',
-    iconPlate: 'bg-white/17 text-white ring-white/25',
+    wash: 'from-black/35 to-transparent',
+    iconPlate: 'bg-white/95 text-[#2c593c] ring-black/10',
+    accentBadge: 'bg-sage-soft text-sage',
   },
   {
     key: 'takeaway',
@@ -87,8 +94,9 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_smash_burger.webp',
     destination: 1,
     icon: Utensils,
-    wash: 'from-[#4d241d]/97 via-[#7d392d]/78 to-[#7d392d]/25',
-    iconPlate: 'bg-white/17 text-white ring-white/25',
+    wash: 'from-black/35 to-transparent',
+    iconPlate: 'bg-white/95 text-[#9d2c19] ring-black/10',
+    accentBadge: 'bg-tomato-soft text-tomato',
   },
   {
     key: 'recipe-boxes',
@@ -97,7 +105,8 @@ export const HOME_ACTIONS: HomeAction[] = [
     photo: '/photos/w_banh_mi.webp',
     destination: 'recipe-boxes',
     icon: PackageOpen,
-    wash: 'from-[#263b38]/97 via-[#47635c]/78 to-[#47635c]/25',
-    iconPlate: 'bg-white/17 text-white ring-white/25',
+    wash: 'from-black/35 to-transparent',
+    iconPlate: 'bg-white/95 text-[#0f5e56] ring-black/10',
+    accentBadge: 'bg-sage-soft text-sage',
   },
 ];
