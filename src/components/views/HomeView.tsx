@@ -95,7 +95,10 @@ const SplitPhotoTile: React.FC<{
   );
 };
 
-export const HomeView: React.FC = () => {
+export const HomeView: React.FC<{
+  onOpenChef?: () => void;
+  onOpenBoxes?: () => void;
+}> = ({ onOpenChef, onOpenBoxes }) => {
   const { setActiveView, agreedMeal, proposedMeal, shoppingList, pantry, freezer, cupboard } = useDinner();
   const [chefOpen, setChefOpen] = useState(false);
   const [boxesOpen, setBoxesOpen] = useState(false);
@@ -118,9 +121,15 @@ export const HomeView: React.FC = () => {
   const heroPhoto = !heroPhotoFailed && resolvedHero?.url ? resolvedHero.url : spin.photo;
 
   const open = (action: HomeAction) => {
-    if (action.destination === 'ai-chef') setChefOpen(true);
-    else if (action.destination === 'recipe-boxes') setBoxesOpen(true);
-    else setActiveView(action.destination);
+    if (action.destination === 'ai-chef') {
+      if (onOpenChef) onOpenChef();
+      else setChefOpen(true);
+    } else if (action.destination === 'recipe-boxes') {
+      if (onOpenBoxes) onOpenBoxes();
+      else setBoxesOpen(true);
+    } else {
+      setActiveView(action.destination);
+    }
   };
 
   const spinTitle = agreedMeal ? agreedMeal.title : spin.title;

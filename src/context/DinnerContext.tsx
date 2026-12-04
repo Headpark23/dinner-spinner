@@ -233,7 +233,9 @@ interface DinnerContextType {
 
   // Navigation & View
   activeView: number;
+  previousView: number | null;
   setActiveView: (view: number) => void;
+  goBack: (fallbackView?: number) => void;
 
   // User Profile & OAuth Sync
   userProfile: UserProfile;
@@ -558,8 +560,15 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     return HOME_VIEW;
   });
+  const [previousView, setPreviousView] = useState<number | null>(null);
+  const activeViewRef = useRef<number>(activeView);
+  activeViewRef.current = activeView;
 
   const setActiveView = useCallback((view: number) => {
+    const prev = activeViewRef.current;
+    if (prev !== view) {
+      setPreviousView(prev);
+    }
     setActiveViewState(view);
     if (typeof window === 'undefined') return;
     const path = pathForView(view);
@@ -572,6 +581,14 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     window.scrollTo?.(0, 0);
   }, []);
+
+  const goBack = useCallback(
+    (fallbackView: number = HOME_VIEW) => {
+      const target = previousView !== null && previousView !== activeViewRef.current ? previousView : fallbackView;
+      setActiveView(target);
+    },
+    [previousView, setActiveView]
+  );
 
   useEffect(() => {
     const onPop = () => {
@@ -2846,7 +2863,9 @@ export const DinnerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         generateReverseTimers,
 
         activeView,
+        previousView,
         setActiveView,
+        goBack,
 
         userProfile,
         updateUserProfile,

@@ -52,3 +52,13 @@ test('first-time onboarding waits until the guest chooses the spinner', async ()
   assert.equal(nav.shouldShowWelcomeSheet(0, true), false, 'Returning visitors are not interrupted');
   assert.equal(nav.shouldShowWelcomeSheet(5, false), false, 'Feature shortcuts are not covered by setup');
 });
+
+test('viewLabel resolves human-readable labels for context-aware Back buttons', async () => {
+  const nav = await loadNavigation();
+  assert.equal(nav.viewLabel(8), 'Home');
+  assert.equal(nav.viewLabel(0), 'Spinner');
+  assert.equal(nav.viewLabel(1), 'Takeaway');
+  assert.equal(nav.viewLabel(3), 'Tonight');
+  assert.equal(nav.viewLabel(7), 'More');
+  assert.equal(nav.viewLabel(999), 'Home');
+});

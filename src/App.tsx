@@ -25,11 +25,14 @@ import { VoteNewsBanner } from './components/VoteNotifications';
 import { FamilySheet } from './components/FamilySheet';
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import { PrivacyModal } from './components/PrivacyModal';
+import { CupboardSheet } from './components/CupboardSheet';
+import { MealKitDealsCard } from './components/DealsStrip';
+import { QuickJumpSheet } from './components/QuickJumpSheet';
 import { resolveMealPhoto } from './data/photos';
-import { Card, FreshDot, Switch, cx } from './components/ui';
-import { ArrowRight, Check, ChevronLeft, Clock, Flame } from 'lucide-react';
+import { Card, FreshDot, Sheet, Switch, cx } from './components/ui';
+import { ArrowRight, Check, CheckCircle2, ChevronLeft, Clock, Flame } from 'lucide-react';
 import { showBottomNavigation, showGlobalStatusChrome, showTonightPanel } from './utils/appShell';
-import { shouldShowWelcomeSheet } from './utils/navigation';
+import { shouldShowWelcomeSheet, viewLabel } from './utils/navigation';
 
 /** Desktop companion column: editorial "Tonight at a Glance" kitchen board. */
 const TonightPanel: React.FC = () => {
@@ -189,7 +192,8 @@ const TonightPanel: React.FC = () => {
         </Card>
 
         <div className="px-1 text-[12.5px] text-ink-3">
-          <span className="font-semibold text-ink-2">Shortcuts</span> · <kbd className="rounded bg-sunk px-1.5 py-0.5 text-[11px]">Space</kbd> spin ·{' '}
+          <span className="font-semibold text-ink-2">Shortcuts</span> · <kbd className="rounded bg-sunk px-1.5 py-0.5 text-[11px]">⌘K</kbd> jump ·{' '}
+          <kbd className="rounded bg-sunk px-1.5 py-0.5 text-[11px]">Space</kbd> spin ·{' '}
           <kbd className="rounded bg-sunk px-1.5 py-0.5 text-[11px]">N</kbd> nudge ·{' '}
           <kbd className="rounded bg-sunk px-1.5 py-0.5 text-[11px]">1–4</kbd> hold ·{' '}
           <kbd className="rounded bg-sunk px-1.5 py-0.5 text-[11px]">M</kbd> sound
@@ -199,15 +203,16 @@ const TonightPanel: React.FC = () => {
   );
 };
 
-/** Takeaway and History are reached from More, so they say so and offer the way back. */
-const BackToMore: React.FC = () => {
-  const { setActiveView } = useDinner();
+/** Context-aware back pill for secondary views (Takeaway, History): returns where the user actually came from. */
+const BackButton: React.FC<{ fallbackView?: number }> = ({ fallbackView = 7 }) => {
+  const { activeView, previousView, goBack } = useDinner();
+  const target = previousView !== null && previousView !== activeView ? previousView : fallbackView;
   return (
     <button
-      onClick={() => setActiveView(7)}
+      onClick={() => goBack(fallbackView)}
       className="editorial-card mb-3 inline-flex h-10 items-center gap-1 rounded-full border border-line bg-card pr-4 pl-2 text-[14px] font-semibold text-ink hover:border-line-strong"
     >
-      <ChevronLeft className="h-5 w-5" /> Back to More
+      <ChevronLeft className="h-5 w-5" /> Back to {viewLabel(target)}
     </button>
   );
 };
@@ -219,16 +224,33 @@ const MainCabinet: React.FC = () => {
   const [isFamilyOpen, setIsFamilyOpen] = useState(false);
   const [isProOpen, setIsProOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
+  const [isChefOpen, setIsChefOpen] = useState(false);
+  const [isBoxesOpen, setIsBoxesOpen] = useState(false);
 
   const stage = useDinnerStage();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [activeView, stage]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickJumpOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div className="min-h-screen text-ink lg:flex lg:justify-center lg:gap-10 lg:px-8">
       <div className="mx-auto flex min-h-screen w-full max-w-[540px] flex-col lg:mx-0 lg:border-x lg:border-line/70 lg:bg-paper/40">
-        <CabinetHeader onOpenRules={() => setIsRulesOpen(true)} />
+        <CabinetHeader
+          onOpenRules={() => setIsRulesOpen(true)}
+          onOpenQuickJump={() => setIsQuickJumpOpen(true)}
+        />
 
         <main id="main" className="flex-1 px-4 pt-5 pb-8">
           {showGlobalStatusChrome(activeView) && (
@@ -241,24 +263,29 @@ const MainCabinet: React.FC = () => {
             </>
           )}
           <div key={activeView} className="fade-up">
-            {activeView === 8 && <HomeView />}
+            {activeView === 8 && (
+              <HomeView
+                onOpenChef={() => setIsChefOpen(true)}
+                onOpenBoxes={() => setIsBoxesOpen(true)}
+              />
+            )}
             {(activeView === 0 || activeView === 3) && (
               <div className="space-y-4">
-                {activeView === 3 && <DinnerSteps />}
+                <DinnerSteps />
                 <InProgressBanner />
                 {activeView === 0 ? <MachineView onOpenFamily={() => setIsFamilyOpen(true)} /> : <VotingView />}
               </div>
             )}
             {activeView === 1 && (
               <>
-                <BackToMore />
+                <BackButton fallbackView={7} />
                 <TakeawayView onOpenFamily={() => setIsFamilyOpen(true)} />
               </>
             )}
             {activeView === 2 && <PantryView scope="fridge" />}
             {activeView === 4 && (
               <>
-                <BackToMore />
+                <BackButton fallbackView={7} />
                 <ScorecardView />
               </>
             )}
@@ -271,6 +298,8 @@ const MainCabinet: React.FC = () => {
                 onOpenFamily={() => setIsFamilyOpen(true)}
                 onOpenPro={() => setIsProOpen(true)}
                 onOpenPrivacy={() => setIsPrivacyOpen(true)}
+                onOpenChef={() => setIsChefOpen(true)}
+                onOpenBoxes={() => setIsBoxesOpen(true)}
               />
             )}
           </div>
@@ -281,6 +310,29 @@ const MainCabinet: React.FC = () => {
 
       {showTonightPanel(activeView) && <TonightPanel />}
 
+      <QuickJumpSheet
+        isOpen={isQuickJumpOpen}
+        onClose={() => setIsQuickJumpOpen(false)}
+        onOpenChef={() => setIsChefOpen(true)}
+        onOpenBoxes={() => setIsBoxesOpen(true)}
+        onOpenFamily={() => setIsFamilyOpen(true)}
+      />
+      <CupboardSheet isOpen={isChefOpen} onClose={() => setIsChefOpen(false)} />
+      <Sheet
+        isOpen={isBoxesOpen}
+        onClose={() => setIsBoxesOpen(false)}
+        title="Recipe boxes"
+        subtitle="Compare current UK meal-kit offers without hunting through the app."
+        labelledBy="app-recipe-boxes-title"
+      >
+        <div className="space-y-3">
+          <div className="flex items-start gap-2 rounded-2xl border border-sage/25 bg-sage-soft/55 p-3 text-[13px] text-ink-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sage" aria-hidden="true" />
+            <p>Choose a box when you want the planning and ingredients handled for you.</p>
+          </div>
+          <MealKitDealsCard />
+        </div>
+      </Sheet>
       <ProfileSyncModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <FamilySheet isOpen={isFamilyOpen} onClose={() => setIsFamilyOpen(false)} />
       <ProUpgradeModal

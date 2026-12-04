@@ -1,8 +1,9 @@
 import React from 'react';
 import { useDinner } from '../context/DinnerContext';
-import { House, BookOpen, ShoppingBasket, CookingPot, Menu } from 'lucide-react';
+import { BookOpen, ShoppingBasket, CookingPot, Menu } from 'lucide-react';
 import { cx } from './ui';
-import { HOME_TAB_DESTINATION, TAB_OF_VIEW } from '../utils/appShell';
+import { FruitMachineIcon } from './FruitMachineIcon';
+import { TAB_OF_VIEW, tonightTabDestination } from '../utils/appShell';
 
 export const ArcadeNavBar: React.FC = () => {
   const { activeView, setActiveView, takeawayOverrideActive, pantry, agreedMeal, proposedMeal, shoppingList } =
@@ -11,13 +12,26 @@ export const ArcadeNavBar: React.FC = () => {
   const redPantryCount = pantry.filter((p) => p.freshness === 'red').length;
   const toBuy = shoppingList.filter((i) => !i.checked).length;
   const activeTab = TAB_OF_VIEW[activeView] ?? 'home';
+  const hasActiveMeal = Boolean(agreedMeal || proposedMeal);
+
+  const openTonight = () => {
+    if (activeView === 3) {
+      setActiveView(0);
+      return;
+    }
+    if (activeView === 0 && hasActiveMeal) {
+      setActiveView(3);
+      return;
+    }
+    setActiveView(tonightTabDestination(hasActiveMeal));
+  };
 
   const items = [
     {
-      key: 'home',
-      label: 'Home',
-      icon: House,
-      go: () => setActiveView(HOME_TAB_DESTINATION),
+      key: 'tonight',
+      label: hasActiveMeal ? 'Tonight' : 'Spin',
+      icon: FruitMachineIcon,
+      go: openTonight,
       dot: agreedMeal ? 'sage' : proposedMeal ? 'saffron' : undefined,
       hint: agreedMeal ? 'dinner agreed' : proposedMeal ? 'waiting for a vote' : undefined,
     },

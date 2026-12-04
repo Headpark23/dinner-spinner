@@ -2,10 +2,13 @@ import { HOME_VIEW } from './navigation';
 
 export const HOME_TAB_DESTINATION = HOME_VIEW;
 
+/** Smart destination for the primary Tonight tab: Vote/Cook when a meal is in play, otherwise Spinner. */
+export const tonightTabDestination = (hasActiveMeal: boolean): number => (hasActiveMeal ? 3 : 0);
+
 /** Which bottom tab owns each stable internal view id. */
 export const TAB_OF_VIEW: Record<number, string> = {
-  0: 'home',
-  3: 'home',
+  0: 'tonight',
+  3: 'tonight',
   8: 'home',
   5: 'recipes',
   6: 'shopping',
@@ -17,5 +20,5 @@ export const TAB_OF_VIEW: Record<number, string> = {
 
 export const isHomeView = (view: number): boolean => view === HOME_VIEW;
 export const showGlobalStatusChrome = (view: number): boolean => !isHomeView(view);
-export const showBottomNavigation = (view: number): boolean => !isHomeView(view);
+export const showBottomNavigation = (_view: number): boolean => true;
 export const showTonightPanel = (view: number): boolean => !isHomeView(view);

@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useDinner } from '../context/DinnerContext';
-import { Volume2, VolumeX, CircleHelp, ArrowRight, Moon, Sun, Share2, Check, Coffee } from 'lucide-react';
+import { CircleHelp, ArrowRight, Moon, Sun, Search } from 'lucide-react';
 import { useTheme } from '../utils/theme';
+import { HOME_VIEW } from '../utils/navigation';
 
 interface CabinetHeaderProps {
   onOpenRules: () => void;
+  onOpenQuickJump: () => void;
 }
 
 /** Crafted brass-and-enamel brand emblem: three cream reels crossed by a terracotta & brass payline. */
@@ -20,93 +22,64 @@ const Mark: React.FC = () => (
   </svg>
 );
 
-/** Slim editorial top bar: brand mark + serif wordmark on the left, compact pill controls on the right. */
-export const CabinetHeader: React.FC<CabinetHeaderProps> = ({ onOpenRules }) => {
+/** Slim editorial top bar: brand mark + Home return on the left, Quick Jump + theme + help on the right. */
+export const CabinetHeader: React.FC<CabinetHeaderProps> = ({ onOpenRules, onOpenQuickJump }) => {
   const { theme, toggleTheme } = useTheme();
-  const { takeawayOverrideActive, soundMuted, toggleSound, setActiveView, activeView } = useDinner();
-  const [copied, setCopied] = useState(false);
-
-  const shareApp = async () => {
-    const url = window.location.origin;
-    const data = { title: 'Dinner Spinner', text: 'Can’t decide what’s for dinner? Spin for it.', url };
-    if (navigator.share) {
-      try {
-        await navigator.share(data);
-      } catch {
-        // The person closed the share sheet.
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked: nothing else to do.
-    }
-  };
+  const { takeawayOverrideActive, setActiveView, activeView } = useDinner();
+  const onHome = activeView === HOME_VIEW;
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-paper/88 backdrop-blur-md">
-      <div className="flex h-15 items-center justify-between px-4">
+      <div className="flex h-15 items-center justify-between gap-2 px-4">
         <button
-          onClick={() => setActiveView(8)}
-          className="group flex min-h-11 items-center gap-2.5 rounded-xl px-1 text-left"
+          onClick={() => setActiveView(HOME_VIEW)}
+          className="group flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl px-1 text-left"
           aria-label="Dinner Spinner, go to Home"
+          title={onHome ? 'Home' : 'Return to Home'}
         >
           <Mark />
-          <span className="font-display text-[21px] font-semibold leading-none tracking-tight text-ink">
+          <span className="truncate font-display text-[21px] font-semibold leading-none tracking-tight text-ink">
             Dinner <em className="font-normal text-tomato">Spinner</em>
           </span>
+          {!onHome && (
+            <span className="hidden rounded-full bg-sunk px-2 py-0.5 text-[10.5px] font-semibold text-ink-2 transition-colors group-hover:bg-tomato-soft group-hover:text-tomato sm:inline-block">
+              Home
+            </span>
+          )}
         </button>
 
-        <div className="flex items-center gap-0.5 rounded-full border border-line/90 bg-card/85 p-1 shadow-[0_1px_2px_rgba(28,22,17,0.05)]">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={toggleTheme}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
+            onClick={onOpenQuickJump}
+            aria-label="Quick jump and search"
+            title="Quick jump (Ctrl+K)"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line/90 bg-card/90 px-3 text-[13px] font-semibold text-ink-2 shadow-[0_1px_2px_rgba(28,22,17,0.05)] transition-colors hover:border-line-strong hover:bg-sunk hover:text-ink"
           >
-            {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" strokeWidth={1.8} /> : <Moon className="h-[18px] w-[18px]" strokeWidth={1.8} />}
+            <Search className="h-[15px] w-[15px]" strokeWidth={2} aria-hidden="true" />
+            <span>Jump</span>
           </button>
-          <button
-            type="button"
-            aria-label={soundMuted ? 'Turn sound on' : 'Turn sound off'}
-            title={soundMuted ? 'Turn sound on' : 'Turn sound off'}
-            onClick={toggleSound}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
-          >
-            {soundMuted ? <VolumeX className="h-[18px] w-[18px]" strokeWidth={1.8} /> : <Volume2 className="h-[18px] w-[18px]" strokeWidth={1.8} />}
-          </button>
-          <button
-            type="button"
-            aria-label={copied ? 'Link copied' : 'Share Dinner Spinner'}
-            title={copied ? 'Link copied' : 'Share Dinner Spinner'}
-            onClick={shareApp}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
-          >
-            {copied ? <Check className="h-[18px] w-[18px] text-tomato" strokeWidth={2} /> : <Share2 className="h-[18px] w-[18px]" strokeWidth={1.8} />}
-          </button>
-          <a
-            href="https://ko-fi.com/martinwhite42402"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Support Dinner Spinner on Ko-fi"
-            title="Support Dinner Spinner on Ko-fi"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
-          >
-            <Coffee className="h-[18px] w-[18px]" strokeWidth={1.8} />
-          </a>
-          <button
-            type="button"
-            aria-label="How it works"
-            title="How it works"
-            onClick={onOpenRules}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
-          >
-            <CircleHelp className="h-[18px] w-[18px]" strokeWidth={1.8} />
-          </button>
+
+          <div className="flex items-center gap-0.5 rounded-full border border-line/90 bg-card/85 p-1 shadow-[0_1px_2px_rgba(28,22,17,0.05)]">
+            <button
+              type="button"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={toggleTheme}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
+            >
+              {theme === 'dark' ? <Sun className="h-[17px] w-[17px]" strokeWidth={1.8} /> : <Moon className="h-[17px] w-[17px]" strokeWidth={1.8} />}
+            </button>
+            <button
+              type="button"
+              aria-label="How it works"
+              title="How it works"
+              onClick={onOpenRules}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunk hover:text-ink"
+            >
+              <CircleHelp className="h-[17px] w-[17px]" strokeWidth={1.8} />
+            </button>
+          </div>
         </div>
       </div>
 

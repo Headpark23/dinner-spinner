@@ -32,53 +32,90 @@ const STEP_HINT: Record<DinnerStage, string> = {
 };
 
 /**
- * Editorial evening progress strip: shows Pick -> Vote -> Cook -> Rate as a calm connected track.
+ * Interactive evening progress strip: lets you jump between Pick (Spinner) and Vote/Cook/Rate in one tap.
  */
 export const DinnerSteps: React.FC = () => {
+  const { activeView, setActiveView, proposedMeal, agreedMeal } = useDinner();
   const stage = useDinnerStage();
   const idx = STEPS.findIndex((s) => s.id === stage);
 
+  const canReach = (id: DinnerStage): boolean => {
+    if (id === 'pick' || id === 'vote') return true;
+    if (id === 'cook') return Boolean(agreedMeal || proposedMeal);
+    return Boolean(agreedMeal);
+  };
+
+  const targetViewFor = (id: DinnerStage): number => (id === 'pick' ? 0 : 3);
+
+  const isViewing = (id: DinnerStage): boolean => {
+    if (activeView === 0) return id === 'pick';
+    if (activeView === 3) {
+      if (stage === 'pick') return id === 'vote';
+      return id === stage;
+    }
+    return false;
+  };
+
   return (
-    <div
-      role="group"
+    <nav
       aria-label={`Tonight’s dinner: step ${idx + 1} of ${STEPS.length}, ${STEP_HINT[stage]}`}
-      className="flex items-center justify-between gap-1 rounded-2xl border border-line/80 bg-card/75 px-3 py-2 select-none"
+      className="flex items-center justify-between gap-1 rounded-2xl border border-line/80 bg-card/85 p-1.5 select-none"
     >
       {STEPS.map((step, i) => {
         const done = i < idx;
         const current = i === idx;
+        const viewing = isViewing(step.id);
+        const reachable = canReach(step.id);
         return (
           <React.Fragment key={step.id}>
-            <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!reachable}
+              onClick={() => setActiveView(targetViewFor(step.id))}
+              aria-current={viewing ? 'step' : undefined}
+              title={reachable ? `Go to ${step.label}` : 'Pick a dish first'}
+              className={cx(
+                'flex min-h-8 items-center gap-1.5 rounded-xl px-2 py-1 transition-[background-color,color,box-shadow] duration-150',
+                viewing && 'bg-tomato-soft text-tomato ring-1 ring-tomato/20',
+                !viewing && reachable && 'hover:bg-sunk/80',
+                !reachable && 'cursor-not-allowed opacity-55'
+              )}
+            >
               <span
                 className={cx(
-                  'flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums',
-                  done && 'bg-sage text-white',
-                  current && 'bg-tomato text-white shadow-[0_1px_4px_rgba(184,55,34,0.4)]',
-                  !done && !current && 'bg-sunk text-ink-3'
+                  'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums',
+                  done && !viewing && 'bg-sage text-white',
+                  (current || viewing) && 'bg-tomato text-white shadow-[0_1px_4px_rgba(184,55,34,0.4)]',
+                  !done && !current && !viewing && 'bg-sunk text-ink-3'
                 )}
               >
-                {done ? <Check className="h-3 w-3" strokeWidth={3} /> : i + 1}
+                {done && !viewing ? <Check className="h-3 w-3" strokeWidth={3} /> : i + 1}
               </span>
               <span
                 className={cx(
                   'text-[12.5px] leading-none',
-                  current ? 'font-semibold text-ink' : done ? 'font-medium text-sage' : 'text-ink-3'
+                  viewing
+                    ? 'font-bold text-tomato'
+                    : current
+                      ? 'font-semibold text-ink'
+                      : done
+                        ? 'font-medium text-sage'
+                        : 'text-ink-3'
                 )}
               >
                 {step.label}
               </span>
-            </div>
+            </button>
             {i < STEPS.length - 1 && (
               <span
                 aria-hidden="true"
-                className={cx('h-px flex-1 mx-1', i < idx ? 'bg-sage/60' : 'bg-line-strong/60')}
+                className={cx('h-px flex-1', i < idx ? 'bg-sage/60' : 'bg-line-strong/60')}
               />
             )}
           </React.Fragment>
         );
       })}
-    </div>
+    </nav>
   );
 };
 

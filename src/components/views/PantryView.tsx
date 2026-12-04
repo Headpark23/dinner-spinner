@@ -822,15 +822,26 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
       />
 
       {scope === 'fridge' && (
-        <>
-          <PageHeader
-            title="Kitchen"
-            subtitle={
-              redCount > 0
-                ? `${redCount} ${redCount === 1 ? 'thing needs' : 'things need'} using up. Turn on “use up first” on the Dinner tab and the spinner favours them.`
-                : 'Your fridge, cupboard and freezer in one place — so the app cooks from what you have.'
-            }
-            action={
+        <PageHeader
+          title="Kitchen"
+          subtitle={
+            redCount > 0
+              ? `${redCount} ${redCount === 1 ? 'thing needs' : 'things need'} using up. Turn on “use up first” on Spin to rescue them.`
+              : 'Fridge, cupboard and freezer in one place.'
+          }
+          action={
+            <div className="flex items-center gap-1.5">
+              {activeTab !== 'camera' && (
+                <Button
+                  variant="success"
+                  size="sm"
+                  disabled={!!analyzing}
+                  onClick={() => triggerCameraUpload('scan-receipt', 'camera')}
+                  title="Scan supermarket receipt to auto-stock and check cashback"
+                >
+                  <Receipt className="h-3.5 w-3.5" /> Receipt
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -842,31 +853,9 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
               >
                 <MinusCircle className="h-3.5 w-3.5" /> Used up
               </Button>
-            }
-          />
-          {activeTab !== 'camera' && (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-sage/30 bg-sage-soft/75 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sage text-white shadow-xs" aria-hidden="true">
-                  <Receipt className="h-4.5 w-4.5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-bold text-ink">Scan supermarket receipt</p>
-                  <p className="truncate text-[11.5px] text-ink-2">Auto-stocks fridge, cupboard &amp; freezer + checks live cashback</p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="success"
-                disabled={!!analyzing}
-                onClick={() => triggerCameraUpload('scan-receipt', 'camera')}
-                className="shrink-0"
-              >
-                <Camera className="h-3.5 w-3.5" /> Scan
-              </Button>
             </div>
-          )}
-        </>
+          }
+        />
       )}
       {scope === 'shop' && (
         <PageHeader
@@ -1058,7 +1047,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                   aria-controls={`panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={cx(
-                    'relative flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 active:scale-[0.98]',
+                    'relative flex flex-col items-start gap-1.5 rounded-2xl border p-2.5 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 active:scale-[0.98]',
                     selected
                       ? meta.activeCard
                       : 'border-line bg-card text-ink shadow-[var(--shadow-card)] hover:border-line-strong'

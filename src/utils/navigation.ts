@@ -56,6 +56,22 @@ export function pathForView(view: number): string {
   return VIEW_PATHS[view] ?? VIEW_PATHS[HOME_VIEW];
 }
 
+export const VIEW_LABELS: Record<number, string> = {
+  0: 'Spinner',
+  1: 'Takeaway',
+  2: 'Kitchen',
+  3: 'Tonight',
+  4: 'History',
+  5: 'Recipes',
+  6: 'Shopping',
+  7: 'More',
+  [HOME_VIEW]: 'Home',
+};
+
+export function viewLabel(view: number): string {
+  return VIEW_LABELS[view] ?? 'Home';
+}
+
 /** Keep the photographic Home visible; begin first-run setup only when Spin is chosen. */
 export function shouldShowWelcomeSheet(view: number, onboarded: boolean): boolean {
   return !onboarded && view === 0;
