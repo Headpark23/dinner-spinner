@@ -61,6 +61,8 @@ import {
   Copy,
   Snowflake,
   Minus,
+  MinusCircle,
+  Refrigerator,
   Undo2,
   LoaderCircle,
   ExternalLink,
@@ -261,6 +263,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
   const [newItemName, setNewItemName] = useState('');
   const [newItemFreshness, setNewItemFreshness] = useState<FreshnessLevel>('green');
   const [newItemUseBy, setNewItemUseBy] = useState('');
+  const [fridgeCategory, setFridgeCategory] = useState<string>('All');
   const [newStapleName, setNewStapleName] = useState('');
   const [newBannedName, setNewBannedName] = useState('');
   const [newLovedName, setNewLovedName] = useState('');
@@ -651,9 +654,23 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
         ]
       : [];
 
+  const fridgeCategories = useMemo(() => {
+    const cats = Array.from(new Set(pantry.map((p) => (p.category || 'Fridge').trim()).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, 'en-GB', { sensitivity: 'base' })
+    );
+    return cats;
+  }, [pantry]);
+
   // A plain render helper (not a component) so rows keep focus across re-renders.
   const renderFreshnessGroup = (level: FreshnessLevel, title: string) => {
-    const items = pantry.filter((p) => p.freshness === level);
+    const items = pantry
+      .filter((p) => p.freshness === level && (fridgeCategory === 'All' || (p.category || 'Fridge').trim() === fridgeCategory))
+      .sort((a, b) => {
+        if (a.useBy && b.useBy && a.useBy !== b.useBy) return a.useBy.localeCompare(b.useBy);
+        if (a.useBy && !b.useBy) return -1;
+        if (!a.useBy && b.useBy) return 1;
+        return a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' });
+      });
     if (items.length === 0) return null;
     return (
       <section aria-label={title}>
@@ -821,8 +838,9 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                   setUsedTodayInitial(null);
                   setUsedTodayOpen(true);
                 }}
+                className="border-tomato/30 bg-tomato-soft/60 text-tomato hover:border-tomato/55 hover:bg-tomato-soft"
               >
-                <Utensils className="h-3.5 w-3.5 text-tomato" /> Used today
+                <MinusCircle className="h-3.5 w-3.5" /> Used up
               </Button>
             }
           />
@@ -995,11 +1013,42 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
       })()}
 
       {tabs.length > 0 && (
-        <div className="space-y-2" role="tablist" aria-label="Kitchen sections">
-          {/* Primary 3-way Kitchen Storage Switcher */}
-          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line/80 bg-sunk/85 p-1 shadow-[inset_0_1px_2px_rgba(28,22,17,0.06)]">
+        <div className="space-y-2.5" role="tablist" aria-label="Kitchen sections">
+          {/* Primary 3-way Kitchen Storage Cards */}
+          <div className="grid grid-cols-3 gap-2">
             {tabs.slice(0, 3).map((tab) => {
               const selected = activeTab === tab.id;
+              const meta =
+                tab.id === 'fridge'
+                  ? {
+                      title: 'Fridge',
+                      unit: 'items',
+                      icon: <Refrigerator className="h-4.5 w-4.5" aria-hidden="true" />,
+                      activeCard: 'border-sage/45 bg-sage-soft text-sage shadow-[0_6px_16px_-10px_rgba(51,98,68,0.55)]',
+                      iconIdle: 'bg-sage-soft/75 text-sage',
+                      iconActive: 'bg-sage text-white',
+                      alert: redCount > 0,
+                    }
+                  : tab.id === 'cupboard'
+                    ? {
+                        title: 'Cupboard',
+                        unit: 'stocked',
+                        icon: <Package className="h-4.5 w-4.5" aria-hidden="true" />,
+                        activeCard: 'border-saffron/45 bg-saffron-soft text-saffron shadow-[0_6px_16px_-10px_rgba(156,100,14,0.45)]',
+                        iconIdle: 'bg-saffron-soft/80 text-saffron',
+                        iconActive: 'bg-saffron text-white',
+                        alert: false,
+                      }
+                    : {
+                        title: 'Freezer',
+                        unit: 'portions',
+                        icon: <Snowflake className="h-4.5 w-4.5" aria-hidden="true" />,
+                        activeCard:
+                          'border-sky-600/40 bg-sky-50 text-sky-800 shadow-[0_6px_16px_-10px_rgba(2,132,199,0.4)] dark:border-sky-400/40 dark:bg-sky-950/60 dark:text-sky-200',
+                        iconIdle: 'bg-sky-100/80 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+                        iconActive: 'bg-sky-600 text-white dark:bg-sky-500',
+                        alert: false,
+                      };
               return (
                 <button
                   key={tab.id}
@@ -1009,24 +1058,52 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                   aria-controls={`panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={cx(
-                    'min-h-11 rounded-xl px-2 text-[13px] font-semibold transition-[background-color,color,box-shadow]',
-                    selected ? 'bg-card text-ink ring-1 ring-line/70 shadow-[0_2px_6px_rgba(28,22,17,0.09)]' : 'text-ink-2 hover:text-ink'
+                    'relative flex flex-col items-start gap-2 rounded-2xl border p-3 text-left transition-[transform,background-color,border-color,box-shadow] duration-150 active:scale-[0.98]',
+                    selected
+                      ? meta.activeCard
+                      : 'border-line bg-card text-ink shadow-[var(--shadow-card)] hover:border-line-strong'
                   )}
                 >
-                  {tab.id === 'fridge' ? 'Fridge' : tab.label}
-                  {tab.count !== undefined && (
-                    <span className={cx('ml-1 text-[12px] font-normal tabular-nums', selected ? 'text-tomato font-semibold' : 'text-ink-3')}>
-                      {tab.count}
+                  <div className="flex w-full items-center justify-between gap-1">
+                    <span
+                      className={cx(
+                        'flex h-8 w-8 items-center justify-center rounded-xl transition-colors',
+                        selected ? meta.iconActive : meta.iconIdle
+                      )}
+                    >
+                      {meta.icon}
                     </span>
-                  )}
+                    <span className={cx('font-display text-[20px] font-bold leading-none tabular-nums', selected ? '' : 'text-ink')}>
+                      {tab.count ?? 0}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <span className={cx('block truncate text-[13.5px] font-bold leading-tight', selected ? '' : 'text-ink')}>
+                      {meta.title}
+                    </span>
+                    <span className={cx('block text-[11px] leading-tight', selected ? 'opacity-80' : 'text-ink-3')}>
+                      {meta.alert ? `${redCount} use next` : meta.unit}
+                    </span>
+                  </div>
                 </button>
               );
             })}
           </div>
-          {/* Compact secondary kitchen tools strip */}
-          <div className="flex flex-wrap gap-1.5">
+
+          {/* Icon-led secondary kitchen tools strip */}
+          <div className="grid grid-cols-3 gap-1.5">
             {tabs.slice(3).map((tab) => {
               const selected = activeTab === tab.id;
+              const toolIcon =
+                tab.id === 'camera' ? (
+                  <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : tab.id === 'staples' ? (
+                  <Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                );
+              const shortLabel =
+                tab.id === 'camera' ? 'Scan photo' : tab.id === 'staples' ? 'Staples' : 'Likes/Avoid';
               return (
                 <button
                   key={tab.id}
@@ -1036,13 +1113,16 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
                   aria-controls={`panel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={cx(
-                    'h-9 shrink-0 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
-                    selected ? 'border-ink bg-ink text-paper' : 'border-line bg-card/85 text-ink-2 hover:border-line-strong hover:text-ink'
+                    'flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-[12px] font-semibold transition-colors',
+                    selected
+                      ? 'border-ink bg-ink text-paper shadow-xs'
+                      : 'border-line bg-card text-ink-2 hover:border-line-strong hover:text-ink'
                   )}
                 >
-                  {tab.label}
+                  {toolIcon}
+                  <span className="truncate">{shortLabel}</span>
                   {tab.count !== undefined && (
-                    <span className={cx('ml-1.5 font-normal tabular-nums', selected ? 'opacity-80' : 'text-ink-3')}>
+                    <span className={cx('text-[11px] font-normal tabular-nums', selected ? 'opacity-80' : 'text-ink-3')}>
                       {tab.count}
                     </span>
                   )}
@@ -1090,46 +1170,48 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
         {/* FRIDGE */}
         {activeTab === 'fridge' && (
           <>
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!newItemName.trim()) return;
-                addPantryItem({ name: newItemName.trim(), category: 'Fridge', freshness: newItemFreshness, quantity: '', ...(newItemUseBy ? { useBy: newItemUseBy } : {}) });
-                setNewItemName('');
-                setNewItemUseBy('');
-              }}
-            >
-              <TextInput
-                value={newItemName}
-                onChange={(e) => setNewItemName(e.target.value)}
-                placeholder="Add an item"
-                aria-label="New fridge item"
-              />
-              <Select
-                value={newItemFreshness}
-                onChange={(e) => setNewItemFreshness(e.target.value as FreshnessLevel)}
-                aria-label="Freshness"
-                className="w-[118px] shrink-0"
+            <Card className="space-y-2.5 p-3">
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newItemName.trim()) return;
+                  addPantryItem({ name: newItemName.trim(), category: 'Fridge', freshness: newItemFreshness, quantity: '', ...(newItemUseBy ? { useBy: newItemUseBy } : {}) });
+                  setNewItemName('');
+                  setNewItemUseBy('');
+                }}
               >
-                <option value="green">Fresh</option>
-                <option value="amber">Eat soon</option>
-                <option value="red">Use next</option>
-              </Select>
-              <Button type="submit" variant="primary" disabled={!newItemName.trim()} aria-label="Add item" className="!px-3">
-                <Plus className="h-5 w-5" />
-              </Button>
-            </form>
-            <label className="flex items-center gap-2 px-1 text-[13px] text-ink-2">
-              Use by (optional)
-              <input
-                type="date"
-                value={newItemUseBy}
-                onChange={(e) => setNewItemUseBy(e.target.value)}
-                className="h-9 rounded-lg border border-line bg-card px-2 text-[13px] text-ink"
-              />
-              <span className="text-ink-3">Two days out, it counts as use next.</span>
-            </label>
+                <TextInput
+                  value={newItemName}
+                  onChange={(e) => setNewItemName(e.target.value)}
+                  placeholder="Add to fridge…"
+                  aria-label="New fridge item"
+                />
+                <Select
+                  value={newItemFreshness}
+                  onChange={(e) => setNewItemFreshness(e.target.value as FreshnessLevel)}
+                  aria-label="Freshness"
+                  className="w-[112px] shrink-0"
+                >
+                  <option value="green">Fresh</option>
+                  <option value="amber">Eat soon</option>
+                  <option value="red">Use next</option>
+                </Select>
+                <Button type="submit" variant="primary" disabled={!newItemName.trim()} aria-label="Add item" className="!px-3">
+                  <Plus className="h-5 w-5" />
+                </Button>
+              </form>
+              <label className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
+                <span className="font-medium">Use by (optional):</span>
+                <input
+                  type="date"
+                  value={newItemUseBy}
+                  onChange={(e) => setNewItemUseBy(e.target.value)}
+                  className="h-8 rounded-lg border border-line bg-paper px-2 text-[12.5px] text-ink"
+                />
+                <span className="text-[11.5px] text-ink-3">Auto-flags as Use next 2 days out.</span>
+              </label>
+            </Card>
             {pantry.length === 0 ? (
               <Card className="p-6 text-center">
                 <p className="font-display text-[19px] font-semibold">The fridge is empty</p>
@@ -1140,6 +1222,28 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
               </Card>
             ) : (
               <>
+                {fridgeCategories.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter fridge by aisle">
+                    {['All', ...fridgeCategories].map((cat) => {
+                      const active = fridgeCategory === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setFridgeCategory(cat)}
+                          className={cx(
+                            'h-8 rounded-full border px-3 text-[12px] font-semibold transition-colors',
+                            active
+                              ? 'border-sage bg-sage text-white'
+                              : 'border-line bg-card text-ink-2 hover:border-line-strong hover:text-ink'
+                          )}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 {renderFreshnessGroup('red', 'Use next')}
                 {renderFreshnessGroup('amber', 'Eat soon')}
                 {renderFreshnessGroup('green', 'Fresh')}
