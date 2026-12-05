@@ -14,6 +14,7 @@ import { VotingView } from './components/views/VotingView';
 import { ScorecardView } from './components/views/ScorecardView';
 import { MoreView } from './components/views/MoreView';
 import { HomeView } from './components/views/HomeView';
+import { DealsView } from './components/views/DealsView';
 import { UpdateNotice } from './components/InstallUpdate';
 import { MilestoneToast } from './components/MilestoneToast';
 import { DinnerSteps, InProgressBanner, useDinnerStage } from './components/DinnerSteps';
@@ -306,6 +307,12 @@ const MainCabinet: React.FC = () => {
                 onOpenBoxes={() => setIsBoxesOpen(true)}
                 onOpenOwnerStats={() => setIsOwnerStatsOpen(true)}
               />
+            )}
+            {activeView === 9 && (
+              <>
+                <BackButton fallbackView={7} />
+                <DealsView />
+              </>
             )}
           </div>
         </main>

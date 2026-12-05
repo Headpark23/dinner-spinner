@@ -164,9 +164,9 @@ test('Stripe webhook events activate subscription, lifetime pass, and protect li
 test('meal-kit affiliate deals parse from Awin and click URLs enforce strict host allowlist', () => {
   const cal = calendarDealsForDate(new Date('2026-11-26T12:00:00Z'));
   const mealkits = rankDealsForChannel(cal, 'mealkit');
-  assert.ok(mealkits.ranked.some((d) => d.providerId === 'gousto'));
+  assert.equal(mealkits.ranked.some((d) => d.providerId === 'gousto'), false);
   assert.ok(mealkits.ranked.some((d) => d.providerId === 'hellofresh'));
-  assert.ok(mealkits.ranked.some((d) => d.providerId === 'mindfulchef'));
+  assert.equal(mealkits.ranked.some((d) => d.providerId === 'mindfulchef'), false);
 
   const awin = parseAwinPromotions([
     {

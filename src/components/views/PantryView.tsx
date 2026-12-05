@@ -23,6 +23,7 @@ import { useDinner } from '../../context/DinnerContext';
 import { DietPicker } from '../DietPicker';
 import { MemberPrefs } from '../MemberPrefs';
 import { useByLabel, useByStatus } from '../../utils/leftovers';
+import { mealPassesRestrictions } from '../../utils/avoid';
 import { ImportRecipe } from '../ImportRecipe';
 import { DeliverySheet } from '../DeliverySheet';
 import {
@@ -95,7 +96,7 @@ import {
 } from '../ui';
 
 type Tab = 'fridge' | 'cupboard' | 'freezer' | 'vault' | 'missing' | 'camera' | 'staples' | 'banned';
-type ScanType = 'snap-fridge' | 'snap-cupboard' | 'scan-receipt' | 'recipe-photo' | 'recipe-text';
+type ScanType = 'snap-fridge' | 'snap-cupboard' | 'snap-freezer' | 'scan-receipt' | 'recipe-photo' | 'recipe-text';
 
 export type PantryScope = 'fridge' | 'recipes' | 'shop';
 
@@ -130,6 +131,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
     removeStaple,
     bannedIngredients,
     diets,
+    restrictions,
     toggleDiet,
     toggleBannedIngredient,
     likedIngredients,
@@ -392,6 +394,23 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
           : 'Couldn’t make anything out on that shelf. Try a closer, brighter photo.'
       );
       setActiveTab('cupboard');
+    } else if (type === 'snap-freezer' && data.detectedItems) {
+      data.detectedItems.forEach((item: any) => {
+        const qtyStr = String(item.estimatedQuantity || '');
+        const match = qtyStr.match(/(\d+)/);
+        const portions = match ? Math.max(1, Math.min(12, parseInt(match[1], 10))) : 1;
+        addFreezerItem({
+          name: item.name,
+          portions,
+          note: qtyStr || undefined,
+        });
+      });
+      flash(
+        data.detectedItems.length
+          ? `Added ${data.detectedItems.length} items to your freezer${note}.`
+          : 'Couldn’t make anything out in that drawer. Try a brighter photo.'
+      );
+      setActiveTab('freezer');
     } else if (type === 'scan-receipt' && data.items) {
       // Route scanned supermarket receipt items into fridge, store cupboard, and freezer.
       const { cupboard: cupboardBatch, fridge: fridgeBatch, freezer: freezerBatch } = splitReceiptItems<any>(data.items);
@@ -563,7 +582,7 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
       if (POPULAR_CUISINES.some((c) => c.id === r.cuisine)) return false;
     } else if (worldCuisine !== 'all' && r.cuisine !== worldCuisine) return false;
     if (rejectedMealIds.includes(r.id)) return false;
-    if (!mealFitsDiets(r.ingredients, diets)) return false;
+    if (!mealPassesRestrictions(r, restrictions.avoid, mealFitsDiets(r.ingredients, restrictions.diets))) return false;
     const q = vaultSearch.trim().toLowerCase();
     return (
       !q ||
@@ -578,7 +597,9 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
   // to our recipes, and the next dish takes its place. Searching or choosing a cuisine looks through the whole library.
   const WORLD_PICKS = 30;
   const inOurs = new Set(meals.map((m) => m.id));
-  const worldAvailable = worldRecipes.filter((r) => !rejectedMealIds.includes(r.id) && !inOurs.has(r.id) && mealFitsDiets(r.ingredients, diets));
+  const worldAvailable = worldRecipes.filter(
+    (r) => !rejectedMealIds.includes(r.id) && !inOurs.has(r.id) && mealPassesRestrictions(r, restrictions.avoid, mealFitsDiets(r.ingredients, restrictions.diets))
+  );
   const browsingPicks = recipeScope === 'world' && worldCuisine === 'all' && !vaultSearch.trim();
   const worldPicks = (() => {
     const ranked = [...worldAvailable].sort((a, b) => lovedCount(b, likedIngredients) - lovedCount(a, likedIngredients));
@@ -592,7 +613,12 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
     return out;
   })();
 
-  const filteredVaultMeals = meals.filter((meal) => {
+  const eligibleVaultMeals = meals.filter((meal) =>
+    mealPassesRestrictions(meal, restrictions.avoid, mealFitsDiets(meal.ingredients, restrictions.diets))
+  );
+  const hiddenRecipesByPrefs = meals.length - eligibleVaultMeals.length;
+
+  const filteredVaultMeals = eligibleVaultMeals.filter((meal) => {
     const q = vaultSearch.trim().toLowerCase();
     const matchesSearch =
       !q ||
@@ -729,73 +755,141 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
     );
   };
 
-  const allScanRows: { type: ScanType; icon: React.ReactNode; title: string; body: string }[] = [
-    { type: 'snap-fridge', icon: <Camera className="h-5 w-5" />, title: 'Photo of the fridge', body: 'Adds what it sees, with a freshness guess.' },
-    { type: 'snap-cupboard', icon: <Package className="h-5 w-5" />, title: 'Photo of the cupboard', body: 'Lists your tins, jars, sauces and spices.' },
-    { type: 'scan-receipt', icon: <Receipt className="h-5 w-5" />, title: 'Supermarket receipt', body: 'Adds items to fridge, cupboard & freezer and checks live UK cashback.' },
-    { type: 'recipe-photo', icon: <BookOpen className="h-5 w-5" />, title: 'Recipe page or plate', body: 'Turns it into a recipe with a timeline.' },
+  const allScanRows: {
+    type: ScanType;
+    icon: React.ReactNode;
+    iconTone: string;
+    title: string;
+    shortTitle: string;
+    shortBenefit: string;
+    body: string;
+  }[] = [
+    {
+      type: 'snap-fridge',
+      icon: <Refrigerator className="h-5 w-5" />,
+      iconTone: 'bg-sage-soft text-sage',
+      title: 'Scan fridge',
+      shortTitle: 'Scan fridge',
+      shortBenefit: 'Spots what needs eating next',
+      body: 'Lists fresh ingredients and flags what needs using up so Spin can rescue them before they spoil.',
+    },
+    {
+      type: 'snap-cupboard',
+      icon: <Package className="h-5 w-5" />,
+      iconTone: 'bg-saffron-soft text-saffron',
+      title: 'Scan cupboard',
+      shortTitle: 'Scan cupboard',
+      shortBenefit: 'Logs tins, spices & sauces',
+      body: 'Captures your dry goods, jars and spices so Dinner Spinner matches recipes to what you already own.',
+    },
+    {
+      type: 'snap-freezer',
+      icon: <Snowflake className="h-5 w-5" />,
+      iconTone: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
+      title: 'Scan freezer',
+      shortTitle: 'Scan freezer',
+      shortBenefit: 'Tracks frozen meals & veg',
+      body: 'Logs frozen veg, meat and batch-cooked portions so nothing gets forgotten at the back of a drawer.',
+    },
+    {
+      type: 'scan-receipt',
+      icon: <Receipt className="h-5 w-5" />,
+      iconTone: 'bg-tomato-soft text-tomato',
+      title: 'Scan receipt',
+      shortTitle: 'Scan receipt',
+      shortBenefit: 'Auto-stocks all 3 + cashback',
+      body: 'Sorts your supermarket shop into fridge, cupboard & freezer in one snap and checks live UK cashback.',
+    },
+    {
+      type: 'recipe-photo',
+      icon: <BookOpen className="h-5 w-5" />,
+      iconTone: 'bg-sunk text-ink-2',
+      title: 'Recipe page or plate',
+      shortTitle: 'Recipe photo',
+      shortBenefit: 'Turns a photo into a recipe',
+      body: 'Turns a cookbook page or dish photo into a saved recipe with a cooking timeline.',
+    },
   ];
   // Recipe photos now live in the "Add a recipe" panel with the other ways in.
   const scanRows = allScanRows.filter((r) => scope !== 'recipes' && r.type !== 'recipe-photo');
 
   const renderScan = () => (
     <div className="space-y-4">
-            <ul className="space-y-2">
-              {scanRows.map((row) => (
-                <li key={row.type}>
-                  <Card as="div" className="flex items-center gap-3 p-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sunk text-ink-2">
-                      {analyzing === row.type ? <LoaderCircle className="h-5 w-5 animate-spin" /> : row.icon}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold">{row.title}</p>
-                      <p className="text-[12px] text-ink-2">{row.body}</p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Button size="sm" variant="secondary" disabled={!!analyzing} onClick={() => triggerCameraUpload(row.type, 'camera')}>
-                        <Camera className="h-3.5 w-3.5" /> Take photo
-                      </Button>
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          disabled={!!analyzing}
-                          onClick={() => triggerCameraUpload(row.type, 'library')}
-                          className="min-h-6 text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
-                        >
-                          Choose a photo
-                        </button>
-                        {row.type !== 'recipe-photo' && row.type !== 'scan-receipt' && (
-                          <button
-                            type="button"
-                            disabled={!!analyzing}
-                            onClick={() => callAnalyze(row.type, { textPrompt: 'Sample', demo: true })}
-                            className="min-h-6 text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
-                          >
-                            Sample
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                </li>
-              ))}
-            </ul>
+      <Card className="p-3.5">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tomato-soft text-tomato">
+            <Camera className="h-4.5 w-4.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[14.5px] font-semibold text-ink">Skip the typing — scan in seconds</p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink-2">
+              Keeping your kitchen stocked lets Spin suggest meals from what you already have, cut down waste, avoid double-buying, and spot receipt cashback.
+            </p>
+          </div>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+          <span className="rounded-full bg-sage-soft px-2.5 py-0.5 text-sage">Smarter spins</span>
+          <span className="rounded-full bg-saffron-soft px-2.5 py-0.5 text-saffron">Less food waste</span>
+          <span className="rounded-full bg-tomato-soft px-2.5 py-0.5 text-tomato">Live UK cashback</span>
+        </div>
+      </Card>
 
-            {analyzing && (
-              <p className="rounded-xl bg-saffron-soft px-3 py-2.5 text-[13px] text-ink" role="status">
-                <span className="font-semibold">Working on it. Please wait, this can take up to a minute.</span>{' '}
-                {analyzeTry > 1 ? `The reader is busy, so we're trying again (go ${analyzeTry} of 3). ` : ''}Keep this screen open until it finishes.
-              </p>
-            )}
-            {receiptCashbackResult && (
-              <Button variant="secondary" block onClick={() => setReceiptCashbackOpen(true)}>
-                <Receipt className="h-4 w-4 text-sage" />
-                View last receipt cashback check
-                {receiptCashbackResult.matchedItems.length > 0
-                  ? ` (${receiptCashbackResult.matchedItems.length} ${receiptCashbackResult.matchedItems.length === 1 ? 'match' : 'matches'})`
-                  : ''}
-              </Button>
-            )}
+      <ul className="space-y-2">
+        {scanRows.map((row) => (
+          <li key={row.type}>
+            <Card as="div" className="flex items-center gap-3 p-3">
+              <span className={cx('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', row.iconTone)}>
+                {analyzing === row.type ? <LoaderCircle className="h-5 w-5 animate-spin" /> : row.icon}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold">{row.title}</p>
+                <p className="text-[12px] leading-snug text-ink-2">{row.body}</p>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Button size="sm" variant="primary" disabled={!!analyzing} onClick={() => triggerCameraUpload(row.type, 'camera')}>
+                  <Camera className="h-3.5 w-3.5" /> Scan
+                </Button>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!!analyzing}
+                    onClick={() => triggerCameraUpload(row.type, 'library')}
+                    className="min-h-6 text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
+                  >
+                    Library
+                  </button>
+                  {row.type !== 'recipe-photo' && row.type !== 'scan-receipt' && (
+                    <button
+                      type="button"
+                      disabled={!!analyzing}
+                      onClick={() => callAnalyze(row.type, { textPrompt: 'Sample', demo: true })}
+                      className="min-h-6 text-[12px] font-semibold text-ink-3 hover:text-ink disabled:opacity-50"
+                    >
+                      Sample
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Card>
+          </li>
+        ))}
+      </ul>
+
+      {analyzing && (
+        <p className="rounded-xl bg-saffron-soft px-3 py-2.5 text-[13px] text-ink" role="status">
+          <span className="font-semibold">Working on it. Please wait, this can take up to a minute.</span>{' '}
+          {analyzeTry > 1 ? `The reader is busy, so we're trying again (go ${analyzeTry} of 3). ` : ''}Keep this screen open until it finishes.
+        </p>
+      )}
+      {receiptCashbackResult && (
+        <Button variant="secondary" block onClick={() => setReceiptCashbackOpen(true)}>
+          <Receipt className="h-4 w-4 text-sage" />
+          View last receipt cashback check
+          {receiptCashbackResult.matchedItems.length > 0
+            ? ` (${receiptCashbackResult.matchedItems.length} ${receiptCashbackResult.matchedItems.length === 1 ? 'match' : 'matches'})`
+            : ''}
+        </Button>
+      )}
     </div>
   );
 
@@ -987,6 +1081,60 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
           </div>
         );
       })()}
+
+      {scope === 'fridge' && activeTab !== 'camera' && (
+        <section
+          aria-label="Scan your kitchen"
+          className="editorial-card rounded-[22px] border border-tomato/20 bg-gradient-to-br from-card via-card to-tomato-soft/35 p-3.5 shadow-[var(--shadow-card)]"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tomato text-white shadow-xs">
+                <Camera className="h-4.5 w-4.5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display text-[17px] leading-tight font-semibold text-ink">Scan your kitchen</h2>
+                <p className="mt-0.5 text-[12px] leading-snug text-ink-2">
+                  Snap a shelf or receipt — no typing, smarter spins, less waste &amp; live cashback.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('camera')}
+              className="shrink-0 rounded-full px-2 py-1 text-[11.5px] font-semibold text-tomato hover:bg-tomato-soft/70"
+            >
+              Library
+            </button>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {scanRows.map((row) => (
+              <button
+                key={row.type}
+                type="button"
+                disabled={!!analyzing}
+                onClick={() => triggerCameraUpload(row.type, 'camera')}
+                className="group flex items-center gap-2.5 rounded-2xl border border-line/90 bg-card/95 p-2.5 text-left transition-[transform,border-color,background-color] duration-150 hover:border-line-strong hover:bg-sunk/40 active:scale-[0.98] disabled:opacity-60"
+              >
+                <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', row.iconTone)}>
+                  {analyzing === row.type ? <LoaderCircle className="h-4 w-4 animate-spin" /> : row.icon}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13.5px] font-bold leading-tight text-ink">{row.shortTitle}</span>
+                  <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-3">{row.shortBenefit}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {analyzing && (
+            <p className="mt-2.5 rounded-xl bg-saffron-soft px-3 py-2 text-[12.5px] text-ink" role="status">
+              <span className="font-semibold">Scanning photo…</span> This can take up to a minute. Keep this screen open.
+            </p>
+          )}
+        </section>
+      )}
 
       {tabs.length > 0 && (
         <div className="space-y-2.5" role="tablist" aria-label="Kitchen sections">
@@ -1471,10 +1619,15 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
               value={recipeScope}
               onChange={setRecipeScope}
               options={[
-                { value: 'ours', label: `Our recipes · ${meals.length}` },
+                { value: 'ours', label: `Our recipes · ${eligibleVaultMeals.length}` },
                 { value: 'world', label: `World kitchen · ${worldAvailable.length}` },
               ]}
             />
+            {recipeScope === 'ours' && hiddenRecipesByPrefs > 0 && (
+              <p className="px-1 text-[12px] text-ink-3">
+                {hiddenRecipesByPrefs} {hiddenRecipesByPrefs === 1 ? 'recipe' : 'recipes'} hidden by household dislikes or diets.
+              </p>
+            )}
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-3" />
               <TextInput

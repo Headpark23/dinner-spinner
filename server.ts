@@ -1151,6 +1151,17 @@ async function generateChefFast(request: any): Promise<any> {
 
 // Realistic UK Kitchen Demo Fallbacks when GEMINI_API_KEY is not configured
 function getSimulatedVisionResponse(type: string, textPrompt?: string) {
+  if (type === 'snap-freezer') {
+    return {
+      demoMode: true,
+      detectedItems: [
+        { name: 'Garden Peas', category: 'Frozen', freshness: 'green', estimatedQuantity: '4 portions' },
+        { name: 'Batch-Cooked Bolognese', category: 'Frozen', freshness: 'green', estimatedQuantity: '2 portions' },
+        { name: 'Fish Fingers', category: 'Frozen', freshness: 'green', estimatedQuantity: '3 portions' },
+        { name: 'Sliced Sourdough', category: 'Frozen', freshness: 'green', estimatedQuantity: '1 loaf' },
+      ],
+    };
+  }
   if (type === 'snap-cupboard') {
     return {
       demoMode: true,
@@ -1574,7 +1585,7 @@ app.post('/api/pantry/analyze', imageJson, rateLimit('scan', 20, 10 * 60_000), a
   try {
     const { type, imageBase64, mimeType = 'image/jpeg', textPrompt, demo } = req.body || {};
 
-    if (!type || !['snap-fridge', 'snap-cupboard', 'scan-receipt', 'recipe-photo', 'recipe-text'].includes(type)) {
+    if (!type || !['snap-fridge', 'snap-cupboard', 'snap-freezer', 'scan-receipt', 'recipe-photo', 'recipe-text'].includes(type)) {
       return res.status(400).json({ error: `Unsupported analysis type: ${type}` });
     }
 
@@ -1635,7 +1646,7 @@ app.post('/api/pantry/analyze', imageJson, rateLimit('scan', 20, 10 * 60_000), a
       });
     }
 
-    if (type === 'snap-fridge' || type === 'snap-cupboard') {
+    if (type === 'snap-fridge' || type === 'snap-cupboard' || type === 'snap-freezer') {
       const prompt = type === 'snap-cupboard'
         ? `You are the inventory scanner for a UK kitchen. Look at this photo of a store cupboard, larder or shelf. Identify every distinct tin, jar, packet, bottle, sauce, spice and dry good you can read or recognise.
 For each item:
@@ -1643,7 +1654,14 @@ For each item:
 - category: one of ["Tins & jars", "Sauces & condiments", "Pasta, rice & grains", "Herbs & spices", "Baking", "Oils & vinegars", "Other"].
 - freshness: always "green".
 - estimatedQuantity: rough quantity (e.g. "2 tins", "1 jar", "half a bag").`
-        : `You are the pantry inventory scanner for a UK kitchen. Look at this photo of a fridge or store cupboard. Identify all distinct food items, ingredients, vegetables, meats, dairy, and condiments visible.
+        : type === 'snap-freezer'
+          ? `You are the freezer inventory scanner for a UK kitchen. Look at this photo of a freezer drawer or shelf. Identify every distinct frozen food item, bag of veg, meat, fish, pastry, bread, ice cream, or labelled batch-cooked container visible.
+For each item:
+- name: clear UK English product or dish name (e.g. "Garden Peas", "Chicken Thighs", "Fish Fingers", "Batch-Cooked Chilli", "Puff Pastry", "Oven Chips").
+- category: always "Frozen".
+- freshness: always "green".
+- estimatedQuantity: rough portion count or pack size (e.g. "2 portions", "1 bag", "4 fillets", "half a loaf").`
+          : `You are the pantry inventory scanner for a UK kitchen. Look at this photo of a fridge or store cupboard. Identify all distinct food items, ingredients, vegetables, meats, dairy, and condiments visible.
 For each item:
 - name: clear UK English ingredient name (e.g., "Mature Cheddar", "Courgettes", "Semi-Skimmed Milk", "Greek Style Yoghurt", "Free-Range Eggs", "Chestnut Mushrooms").
 - category: one of ["Produce", "Dairy & Eggs", "Meat & Fish", "Cupboard & Grains", "Sauces & Condiments", "Bakery", "Frozen"].

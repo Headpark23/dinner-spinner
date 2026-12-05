@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useDinner } from '../../context/DinnerContext';
-import { Copy, Check, Plus, Pencil, Dices, DoorOpen, Star } from 'lucide-react';
+import { Copy, Check, Plus, Pencil, Dices, DoorOpen, Star, ExternalLink, Tag } from 'lucide-react';
 import { Button, Card, Notice, Select, TextInput, cx, cuisineColor } from '../ui';
 import { LocalTakeaways, RatePanel, SpotContact } from '../TakeawayLeague';
 import { TakeawayDealsCard } from '../DealsStrip';
+import { buildCheapestOrderGuide } from '../../utils/takeawayGuide';
 
 export const TakeawayView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFamily }) => {
   const {
@@ -20,6 +21,7 @@ export const TakeawayView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFa
     recordTakeawayOrdered,
     takeawayLog,
     usingSharedTakeaways,
+    setActiveView,
   } = useDinner();
 
   const [copied, setCopied] = useState(false);
@@ -133,6 +135,62 @@ export const TakeawayView: React.FC<{ onOpenFamily?: () => void }> = ({ onOpenFa
       </Button>
 
       <TakeawayDealsCard />
+
+      <Card className="p-4" aria-label="Cheapest way to order guide">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="eyebrow text-sage">Save on fees</p>
+            <h2 className="mt-0.5 font-display text-[19px] leading-snug font-semibold text-ink">
+              Cheapest way to order{winningTakeaway && !isTakeawaySpinning ? ` ${winningTakeaway.name}` : ''}
+            </h2>
+            <p className="mt-0.5 text-[12.5px] text-ink-2">
+              Typical UK delivery fees and order minimums — direct is usually cheapest.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveView(9)}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-line bg-paper px-2.5 text-[12px] font-semibold text-tomato hover:border-line-strong"
+          >
+            <Tag className="h-3.5 w-3.5" /> Deals
+          </button>
+        </div>
+
+        <ul className="mt-3 divide-y divide-line/80">
+          {buildCheapestOrderGuide(!isTakeawaySpinning ? winningTakeaway : null).map((opt) => (
+            <li key={opt.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[14px] font-semibold text-ink">{opt.name}</span>
+                  <span
+                    className={cx(
+                      'rounded-full px-2 py-0.5 text-[10.5px] font-semibold',
+                      opt.id === 'direct' ? 'bg-sage-soft text-sage' : 'bg-sunk text-ink-3'
+                    )}
+                  >
+                    {opt.badge}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[12px] text-ink-2">
+                  Delivery {opt.deliveryFee} · Service {opt.serviceFee} · Min {opt.typicalMinimum}
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-ink-3">{opt.tip}</p>
+              </div>
+              {opt.href && (
+                <a
+                  href={opt.href}
+                  target={opt.href.startsWith('tel:') ? undefined : '_blank'}
+                  rel={opt.href.startsWith('tel:') ? undefined : 'noopener noreferrer'}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-line bg-paper px-2.5 text-[12px] font-semibold text-ink hover:border-line-strong"
+                >
+                  {opt.ctaLabel}
+                  {!opt.href.startsWith('tel:') && <ExternalLink className="h-3 w-3" />}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       {winningTakeaway && !isTakeawaySpinning && (
         <Card className="fade-up p-4">

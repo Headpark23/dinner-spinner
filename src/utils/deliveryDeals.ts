@@ -396,21 +396,9 @@ export function calendarDealsForDate(date = new Date()): DeliveryDeal[] {
       score: 56,
       url: 'https://www.ubereats.com/gb',
     },
-    // --- UK Meal-kit channel (high-payout affiliate partners) ---
-    {
-      id: 'cal_gousto_first',
-      providerId: 'gousto',
-      providerName: 'Gousto',
-      channel: 'mealkit',
-      headline: 'Intro discount on your first recipe box',
-      detail: 'Skip the supermarket run with pre-measured UK family recipes delivered to your door.',
-      eligibility: 'first-order',
-      source: 'calendar',
-      activeToday: true,
-      score: 70,
-      url: MEALKIT_AFFILIATES.gousto.affiliateUrl,
-      isAffiliate: true,
-    },
+    // --- UK Meal-kit channel ---
+    // Gousto (Awin 5070) and Mindful Chef (Awin 7921) are PENDING approval: do NOT wire
+    // fallback links here. Once approved in Awin, they surface automatically via the live Awin feed.
     {
       id: 'cal_hellofresh_first',
       providerId: 'hellofresh',
@@ -423,20 +411,6 @@ export function calendarDealsForDate(date = new Date()): DeliveryDeal[] {
       activeToday: true,
       score: 68,
       url: MEALKIT_AFFILIATES.hellofresh.affiliateUrl,
-      isAffiliate: true,
-    },
-    {
-      id: 'cal_mindfulchef_first',
-      providerId: 'mindfulchef',
-      providerName: 'Mindful Chef',
-      channel: 'mealkit',
-      headline: 'Intro savings on healthy recipe boxes',
-      detail: '100% gluten-free and dairy-free UK recipe boxes with quick 20-minute options.',
-      eligibility: 'first-order',
-      source: 'calendar',
-      activeToday: false,
-      score: 62,
-      url: MEALKIT_AFFILIATES.mindfulchef.affiliateUrl,
       isAffiliate: true,
     }
   );

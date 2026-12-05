@@ -32,3 +32,14 @@ export function mentionsAny(texts: string[], terms: string[]): boolean {
     return all.some((f) => lower.includes(f));
   });
 }
+
+/** Shared recipe filter: hides any recipe mentioning an avoided/disliked ingredient (or failing diet checks). */
+export function mealPassesRestrictions(
+  meal: { title: string; ingredients: string[] },
+  avoid: string[],
+  fitsDiets = true
+): boolean {
+  if (!fitsDiets) return false;
+  if (avoid.length > 0 && mentionsAny([meal.title, ...meal.ingredients], avoid)) return false;
+  return true;
+}

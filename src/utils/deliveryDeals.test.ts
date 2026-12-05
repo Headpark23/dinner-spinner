@@ -9,6 +9,7 @@ import {
   rankDealsForChannel,
 } from './deliveryDeals';
 import { createDealsService, parseAwinPromotions } from '../server/dealsFeed';
+import { buildCheapestOrderGuide } from './takeawayGuide';
 
 process.env.NODE_ENV = 'test';
 
@@ -212,4 +213,41 @@ test('Server: /api/deals/today caches live feed and /api/deals/pins syncs & isol
     useDealsService(createDealsService());
     await new Promise<void>((r) => server.close(() => r()));
   }
+});
+
+test('Pending Awin programmes (Gousto, Mindful Chef) stay absent from calendar deals and Rit Concept is excluded', () => {
+  const cal = calendarDealsForDate(new Date('2026-12-05T12:00:00Z'));
+  assert.equal(cal.some((d) => d.providerId === 'gousto'), false);
+  assert.equal(cal.some((d) => d.providerId === 'mindfulchef'), false);
+
+  const parsed = parseAwinPromotions(
+    {
+      data: [
+        {
+          promotionId: 901,
+          status: 'active',
+          advertiser: { name: 'Rit Concept' },
+          title: '20% off everything',
+          endDate: '2027-01-01T00:00:00Z',
+        },
+      ],
+    },
+    Date.parse('2026-12-05T12:00:00Z')
+  );
+  assert.equal(parsed.length, 0);
+});
+
+test('Takeaway cheapest-way-to-order guide lists Direct, Just Eat, Deliveroo, and Uber Eats with deep links', () => {
+  const guide = buildCheapestOrderGuide({
+    name: 'Spice Village',
+    website: 'https://spicevillage.example.uk',
+  });
+  assert.deepEqual(
+    guide.map((g) => g.id),
+    ['direct', 'justeat', 'deliveroo', 'ubereats']
+  );
+  assert.equal(guide[0].href, 'https://spicevillage.example.uk');
+  assert.ok(guide[1].href?.includes('just-eat.co.uk'));
+  assert.ok(guide[2].href?.includes('deliveroo.co.uk'));
+  assert.ok(guide[3].href?.includes('ubereats.com'));
 });

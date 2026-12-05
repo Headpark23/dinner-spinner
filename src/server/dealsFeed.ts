@@ -48,7 +48,16 @@ function matchMerchant(name: string, title: string): { providerId: DeliveryProvi
 /**
  * Normalises promotions returned by the Awin Publisher Promotions API
  * (`POST https://api.awin.com/publisher/{publisherId}/promotions`).
+ *
+ * Production setup (Vercel dinner-spinner):
+ * - Publisher ID: 3170986
+ * - AWIN_API_TOKEN expires 03/03/2027 — renew in Awin API credentials before expiry.
+ * - Gousto (5070) & Mindful Chef (7921) are PENDING; because we query `membership: 'joined'`,
+ *   their offers stay out automatically until Awin approves them.
+ * - Rit Concept is intentionally excluded from the app.
  */
+const EXCLUDED_ADVERTISER_RE = /\brit\s*concept\b/i;
+
 export function parseAwinPromotions(payload: unknown, now = Date.now()): DeliveryDeal[] {
   const rows: any[] = Array.isArray(payload)
     ? payload
@@ -68,6 +77,7 @@ export function parseAwinPromotions(payload: unknown, now = Date.now()): Deliver
     const advertiserName = String(item.advertiser?.name || item.advertiserName || '');
     const title = String(item.title || item.description || '').replace(/\s+/g, ' ').trim();
     if (!advertiserName || !title) continue;
+    if (EXCLUDED_ADVERTISER_RE.test(advertiserName)) continue;
 
     const matched = matchMerchant(advertiserName, title);
     if (!matched) continue;
@@ -120,7 +130,7 @@ export interface DealsServiceOptions {
  * - Automatically merges live verified vouchers from Awin when AWIN_API_TOKEN + AWIN_PUBLISHER_ID are set.
  */
 export function createDealsService(opts: DealsServiceOptions = {}) {
-  const ttl = opts.cacheTtlMs ?? 6 * 3600 * 1000; // 6 hours
+  const ttl = opts.cacheTtlMs ?? 1 * 3600 * 1000; // 1 hour server-side cache
   let cached: { snapshot: DealsSnapshot; expiresAt: number } | null = null;
 
   const getTodayDeals = async (now = new Date()): Promise<DealsSnapshot> => {

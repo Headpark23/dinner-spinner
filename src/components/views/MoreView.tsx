@@ -18,6 +18,7 @@ import {
   Share2,
   Check,
   Coffee,
+  Tag,
 } from 'lucide-react';
 import { useDinner } from '../../context/DinnerContext';
 import { useBilling } from '../../utils/useBilling';
@@ -117,6 +118,14 @@ export const MoreView: React.FC<{
       title: 'AI Chef',
       body: 'Turn what is already in your fridge and cupboard into tonight’s dinner.',
       onClick: onOpenChef,
+    },
+    {
+      key: 'deals',
+      icon: <Tag className="h-5 w-5" />,
+      iconTone: 'bg-tomato-soft text-tomato',
+      title: 'Deals & cashback',
+      body: 'Live UK food & delivery vouchers plus Shopmium and JamDoughnut receipt cashback.',
+      onClick: () => setActiveView(9),
     },
     {
       key: 'takeaway',
