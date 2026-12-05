@@ -60,6 +60,18 @@ export class HttpError extends Error {
   }
 }
 
+export type OwnerTelemetryState = {
+  startedAt: string;
+  totalHits: number;
+  totalErrors: number;
+  hitsByDay: Record<string, number>;
+  errorsByDay: Record<string, number>;
+  hitsByRoute: Record<string, number>;
+  affiliateClicks: Record<string, number>;
+  affiliateClicksByDay: Record<string, number>;
+  lastUpdatedAt: string;
+};
+
 export interface Store {
   get(id: string): Promise<Household | undefined>;
   /** Saves; returns false if someone else saved first (the caller re-reads and tries again). */
@@ -72,6 +84,12 @@ export interface Store {
   /** Optional separate storage for large shared recipe lists (`recipes`, `shelved`) on Redis. */
   getMealsBook?(id: string): Promise<MealsBook | undefined>;
   putMealsBook?(id: string, book: MealsBook): Promise<boolean>;
+  /** Optional owner analytics helpers (supported on both file store and Redis store). */
+  listHouseholds?(): Promise<Array<{ id: string; household: Household }>>;
+  listUsers?(): Promise<UserLink[]>;
+  getTelemetry?(): Promise<OwnerTelemetryState | null>;
+  putTelemetry?(state: OwnerTelemetryState): Promise<void>;
+  backendKind?: 'file' | 'redis';
 }
 
 // ---------------------------------------------------------------------------
@@ -90,11 +108,20 @@ export function createFileStore(filePath: string | null): Store {
   }
 
   const usersPath = filePath ? filePath.replace(/\.json$/, '') + '.users.json' : null;
+  const telemetryPath = filePath ? filePath.replace(/\.json$/, '') + '.telemetry.json' : null;
   let users: Record<string, UserLink> = {};
   try {
     if (usersPath && fs.existsSync(usersPath)) users = JSON.parse(fs.readFileSync(usersPath, 'utf-8'));
   } catch {
     users = {};
+  }
+  let telemetry: OwnerTelemetryState | null = null;
+  try {
+    if (telemetryPath && fs.existsSync(telemetryPath)) {
+      telemetry = JSON.parse(fs.readFileSync(telemetryPath, 'utf-8'));
+    }
+  } catch {
+    telemetry = null;
   }
   let timer: NodeJS.Timeout | null = null;
   const persist = () => {
@@ -104,6 +131,7 @@ export function createFileStore(filePath: string | null): Store {
       try {
         fs.writeFileSync(filePath, JSON.stringify(households), 'utf-8');
         if (usersPath) fs.writeFileSync(usersPath, JSON.stringify(users), 'utf-8');
+        if (telemetryPath && telemetry) fs.writeFileSync(telemetryPath, JSON.stringify(telemetry), 'utf-8');
       } catch {
         // Read-only disk: data still lives in memory.
       }
@@ -112,6 +140,7 @@ export function createFileStore(filePath: string | null): Store {
   const own = (id: string) => Object.prototype.hasOwnProperty.call(households, id);
 
   return {
+    backendKind: 'file',
     async get(id) {
       return own(id) ? households[id] : undefined;
     },
@@ -134,6 +163,19 @@ export function createFileStore(filePath: string | null): Store {
     },
     async putUser(userKey, link) {
       users[userKey] = link;
+      persist();
+    },
+    async listHouseholds() {
+      return Object.entries(households).map(([id, household]) => ({ id, household }));
+    },
+    async listUsers() {
+      return Object.values(users);
+    },
+    async getTelemetry() {
+      return telemetry;
+    },
+    async putTelemetry(state) {
+      telemetry = state;
       persist();
     },
   };
@@ -166,7 +208,25 @@ export function createRedisStore(url: string, token: string, doFetch: typeof fet
   };
   const safeId = (id: string) => /^h_[0-9a-f]{12}$/.test(id);
 
+  const scanKeys = async (pattern: string, maxKeys = 500): Promise<string[]> => {
+    const keys: string[] = [];
+    let cursor = '0';
+    for (let guard = 0; guard < 25 && keys.length < maxKeys; guard++) {
+      const res = await run('SCAN', cursor, 'MATCH', pattern, 'COUNT', 100);
+      if (!Array.isArray(res) || res.length < 2) break;
+      cursor = String(res[0]);
+      const batch = Array.isArray(res[1]) ? res[1] : [];
+      for (const k of batch) {
+        if (typeof k === 'string') keys.push(k);
+        if (keys.length >= maxKeys) break;
+      }
+      if (cursor === '0') break;
+    }
+    return keys;
+  };
+
   return {
+    backendKind: 'redis',
     async get(id) {
       if (!safeId(id)) return undefined;
       const raw = await run('GET', `hh:${id}`);
@@ -215,6 +275,48 @@ export function createRedisStore(url: string, token: string, doFetch: typeof fet
         return true;
       }
       return false;
+    },
+    async listHouseholds() {
+      const keys = (await scanKeys('hh:h_*', 500)).filter((k) => /^hh:h_[0-9a-f]{12}$/.test(k));
+      if (keys.length === 0) return [];
+      const values = await run('MGET', ...keys);
+      const out: Array<{ id: string; household: Household }> = [];
+      if (Array.isArray(values)) {
+        for (let i = 0; i < keys.length; i++) {
+          const raw = values[i];
+          if (!raw) continue;
+          try {
+            out.push({ id: keys[i].slice(3), household: JSON.parse(raw) as Household });
+          } catch {
+            // Skip malformed record
+          }
+        }
+      }
+      return out;
+    },
+    async listUsers() {
+      const keys = (await scanKeys('user:*', 500)).filter((k) => /^user:[0-9a-f]{64}$/.test(k));
+      if (keys.length === 0) return [];
+      const values = await run('MGET', ...keys);
+      const out: UserLink[] = [];
+      if (Array.isArray(values)) {
+        for (const raw of values) {
+          if (!raw) continue;
+          try {
+            out.push(JSON.parse(raw) as UserLink);
+          } catch {
+            // Skip malformed record
+          }
+        }
+      }
+      return out;
+    },
+    async getTelemetry() {
+      const raw = await run('GET', 'stats:owner_telemetry');
+      return raw ? (JSON.parse(raw) as OwnerTelemetryState) : null;
+    },
+    async putTelemetry(state) {
+      await run('SET', 'stats:owner_telemetry', JSON.stringify(state));
     },
   };
 }

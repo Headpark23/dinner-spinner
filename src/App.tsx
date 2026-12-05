@@ -25,6 +25,7 @@ import { VoteNewsBanner } from './components/VoteNotifications';
 import { FamilySheet } from './components/FamilySheet';
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import { PrivacyModal } from './components/PrivacyModal';
+import { OwnerStatsModal } from './components/OwnerStatsModal';
 import { CupboardSheet } from './components/CupboardSheet';
 import { MealKitDealsCard } from './components/DealsStrip';
 import { QuickJumpSheet } from './components/QuickJumpSheet';
@@ -224,6 +225,9 @@ const MainCabinet: React.FC = () => {
   const [isFamilyOpen, setIsFamilyOpen] = useState(false);
   const [isProOpen, setIsProOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isOwnerStatsOpen, setIsOwnerStatsOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('owner') === '1'
+  );
   const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
   const [isChefOpen, setIsChefOpen] = useState(false);
   const [isBoxesOpen, setIsBoxesOpen] = useState(false);
@@ -300,6 +304,7 @@ const MainCabinet: React.FC = () => {
                 onOpenPrivacy={() => setIsPrivacyOpen(true)}
                 onOpenChef={() => setIsChefOpen(true)}
                 onOpenBoxes={() => setIsBoxesOpen(true)}
+                onOpenOwnerStats={() => setIsOwnerStatsOpen(true)}
               />
             )}
           </div>
@@ -341,6 +346,7 @@ const MainCabinet: React.FC = () => {
         onOpenFamily={() => setIsFamilyOpen(true)}
       />
       <PrivacyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
+      <OwnerStatsModal isOpen={isOwnerStatsOpen} onClose={() => setIsOwnerStatsOpen(false)} />
       <RulesModal isOpen={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
       {shouldShowWelcomeSheet(activeView, onboarded) && <WelcomeSheet />}
       <JoinSheet />

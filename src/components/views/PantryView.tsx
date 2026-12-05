@@ -830,30 +830,17 @@ export const PantryView: React.FC<{ scope: PantryScope }> = ({ scope }) => {
               : 'Fridge, cupboard and freezer in one place.'
           }
           action={
-            <div className="flex items-center gap-1.5">
-              {activeTab !== 'camera' && (
-                <Button
-                  variant="success"
-                  size="sm"
-                  disabled={!!analyzing}
-                  onClick={() => triggerCameraUpload('scan-receipt', 'camera')}
-                  title="Scan supermarket receipt to auto-stock and check cashback"
-                >
-                  <Receipt className="h-3.5 w-3.5" /> Receipt
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setUsedTodayInitial(null);
-                  setUsedTodayOpen(true);
-                }}
-                className="border-tomato/30 bg-tomato-soft/60 text-tomato hover:border-tomato/55 hover:bg-tomato-soft"
-              >
-                <MinusCircle className="h-3.5 w-3.5" /> Used up
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setUsedTodayInitial(null);
+                setUsedTodayOpen(true);
+              }}
+              className="border-tomato/30 bg-tomato-soft/60 text-tomato hover:border-tomato/55 hover:bg-tomato-soft"
+            >
+              <MinusCircle className="h-3.5 w-3.5" /> Used up
+            </Button>
           }
         />
       )}

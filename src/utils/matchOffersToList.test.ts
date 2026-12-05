@@ -249,27 +249,150 @@ test('configures all 8 UK cashback affiliate platforms with allowlisted URLs and
   assert.ok(greenjinnAndroid.includes('package=com.greenjinn.greenjinn'));
 });
 
-test('findPreShopCashbackNudges suggests cashback brands for generic list items without colliding with other brands or expired offers', () => {
-  const list = [
-    { id: 'g1', name: 'Fresh milk', checked: false },
-    { id: 'g2', name: 'Cravendale milk', checked: false }, // Different brand: must NOT nudge to Arla
-    { id: 'g3', name: 'Tea bags', checked: false }, // Only matching offer (PG Tips) expired on 2026-12-01
-    { id: 'g4', name: 'Cawston Press Beetroot & Ginger Shots 500ml', checked: false }, // Already exact match
-    { id: 'g5', name: 'Milk', checked: true }, // Already ticked off
+test('findPreShopCashbackNudges suggests exact-category cashback brands and never nudges baby formula, chocolate, plant milk, pet food, or derived products', () => {
+  const extendedOffers: CashbackOffer[] = [
+    ...LIVE_FIXTURE_OFFERS,
+    {
+      id: 'sm-dairy-milk',
+      productName: 'Arla Cravendale Semi Skimmed Milk 2L',
+      validProducts: ['Arla Cravendale Semi Skimmed Milk 2L'],
+      cashbackAmount: 0.75,
+      rewardLabel: '£0.75',
+      platform: 'shopmium',
+      validSupermarkets: ['Tesco', "Sainsbury's"],
+      expiryDate: '2027-01-31',
+      notes: '1 claim per account.',
+    },
+    {
+      id: 'sm-baby-formula',
+      productName: 'Aptamil 2 Follow On Baby Formula Milk 800g',
+      validProducts: ['Aptamil 2 Follow On Milk 800g'],
+      cashbackAmount: 3.0,
+      rewardLabel: '£3.00',
+      platform: 'shopmium',
+      validSupermarkets: ['Tesco', 'Boots'],
+      expiryDate: '2027-01-31',
+      notes: 'Follow on milk for 6-12 months.',
+    },
+    {
+      id: 'sm-choc-milk',
+      productName: 'Cadbury Dairy Milk 110g',
+      validProducts: ['Cadbury Dairy Milk Chocolate Bar 110g'],
+      cashbackAmount: 1.0,
+      rewardLabel: '£1.00',
+      platform: 'checkoutsmart',
+      validSupermarkets: ['Tesco'],
+      expiryDate: '2027-01-31',
+      notes: '1 claim per account.',
+    },
+    {
+      id: 'sm-oat-milk',
+      productName: 'Oatly Barista Edition Oat Milk 1L',
+      validProducts: ['Oatly Barista Edition Oat Milk 1L'],
+      cashbackAmount: 1.1,
+      rewardLabel: '£1.10',
+      platform: 'shopmium',
+      validSupermarkets: ['Tesco', 'Asda'],
+      expiryDate: '2027-01-31',
+      notes: 'Plant-based oat drink.',
+    },
+    {
+      id: 'cs-zero-sugar',
+      productName: 'Pepsi Max Zero Sugar 2L',
+      validProducts: ['Pepsi Max Zero Sugar Cola 2L'],
+      cashbackAmount: 1.0,
+      rewardLabel: '£1.00',
+      platform: 'checkoutsmart',
+      validSupermarkets: ['Tesco'],
+      expiryDate: '2027-01-31',
+      notes: 'No added sugar.',
+    },
+    {
+      id: 'cs-baked-beans',
+      productName: 'Heinz Baked Beans in Tomato Sauce 415g',
+      validProducts: ['Heinz Baked Beans in Tomato Sauce 415g'],
+      cashbackAmount: 0.5,
+      rewardLabel: '£0.50',
+      platform: 'checkoutsmart',
+      validSupermarkets: ['Tesco'],
+      expiryDate: '2027-01-31',
+      notes: '1 claim.',
+    },
+    {
+      id: 'cs-peanut-butter',
+      productName: 'Pip & Nut Smooth Peanut Butter 300g',
+      validProducts: ['Pip & Nut Smooth Peanut Butter 300g'],
+      cashbackAmount: 1.25,
+      rewardLabel: '£1.25',
+      platform: 'checkoutsmart',
+      validSupermarkets: ["Sainsbury's"],
+      expiryDate: '2027-01-31',
+      notes: '1 claim.',
+    },
+    {
+      id: 'cs-cat-chicken',
+      productName: 'Whiskas Chicken Cat Food 12x85g',
+      validProducts: ['Whiskas Poultry Selection Chicken Cat Food 12x85g'],
+      cashbackAmount: 2.0,
+      rewardLabel: '£2.00',
+      platform: 'checkoutsmart',
+      validSupermarkets: ['Tesco'],
+      expiryDate: '2027-01-31',
+      notes: 'For adult cats.',
+    },
+    {
+      id: 'cs-chicken-stock',
+      productName: 'Knorr Chicken Stock Pots 4x28g',
+      validProducts: ['Knorr Chicken Stock Pots 4x28g'],
+      cashbackAmount: 0.75,
+      rewardLabel: '£0.75',
+      platform: 'checkoutsmart',
+      validSupermarkets: ['Tesco'],
+      expiryDate: '2027-01-31',
+      notes: '1 claim.',
+    },
   ];
 
-  const exact = matchOffersToList(list, LIVE_FIXTURE_OFFERS, { receiptDate: '2026-12-04' });
-  const nudges = findPreShopCashbackNudges(list, LIVE_FIXTURE_OFFERS, {
+  const list = [
+    { id: 'g1', name: 'Milk', checked: false }, // Must match ONLY standard dairy milk, NEVER baby formula / toddler 1yr+ / chocolate / oat milk
+    { id: 'g2', name: 'Whole milk', checked: false }, // Must NOT match semi skimmed milk
+    { id: 'g3', name: 'Yeo Valley milk', checked: false }, // Different brand: must NOT nudge to Arla
+    { id: 'g4', name: 'Tea bags', checked: false }, // Only matching offer (PG Tips) expired on 2026-12-01
+    { id: 'g5', name: 'Cawston Press Beetroot & Ginger Shots 500ml', checked: false }, // Already exact match
+    { id: 'g6', name: 'Milk', checked: true }, // Already ticked off
+    { id: 'g7', name: 'Baby formula milk', checked: false }, // Explicit baby formula request -> matches Aptamil
+    { id: 'g8', name: 'Oat milk', checked: false }, // Explicit oat milk request -> matches Oatly
+    { id: 'g9', name: 'Sugar', checked: false }, // Must NOT match Zero Sugar cola
+    { id: 'g10', name: 'Tomatoes', checked: false }, // Must NOT match Baked Beans in Tomato Sauce
+    { id: 'g11', name: 'Butter', checked: false }, // Must NOT match Peanut Butter
+    { id: 'g12', name: 'Chicken', checked: false }, // Must NOT match Cat Food or Chicken Stock Pots
+  ];
+
+  const exact = matchOffersToList(list, extendedOffers, { receiptDate: '2026-12-04' });
+  const nudges = findPreShopCashbackNudges(list, extendedOffers, {
     referenceDate: '2026-12-04',
     exactMatchesByItemId: exact.matchesByItemId,
   });
 
-  assert.equal(nudges.nudgedItems.length, 1);
-  assert.equal(nudges.nudgedItems[0].item.id, 'g1');
-  assert.equal(nudges.nudgedItems[0].bestOffer.id, 'sm-64238');
-  assert.equal(nudges.nudgesByItemId['g2'], undefined);
-  assert.equal(nudges.nudgesByItemId['g3'], undefined);
-  assert.equal(nudges.nudgesByItemId['g4'], undefined);
-  assert.equal(nudges.nudgesByItemId['g5'], undefined);
-  assert.equal(nudges.totalPotentialNudgeSavings, 0.85);
+  // Generic "Milk" ONLY nudges to standard dairy milk
+  assert.deepEqual(
+    nudges.nudgesByItemId['g1']?.map((o) => o.id),
+    ['sm-dairy-milk']
+  );
+  // Explicit requests match their exact category
+  assert.deepEqual(
+    nudges.nudgesByItemId['g7']?.map((o) => o.id),
+    ['sm-baby-formula']
+  );
+  assert.deepEqual(
+    nudges.nudgesByItemId['g8']?.map((o) => o.id),
+    ['sm-oat-milk']
+  );
+
+  // Every mismatch is cleanly rejected
+  for (const rejectedId of ['g2', 'g3', 'g4', 'g5', 'g6', 'g9', 'g10', 'g11', 'g12']) {
+    assert.equal(nudges.nudgesByItemId[rejectedId], undefined, `Expected ${rejectedId} to have no nudge`);
+  }
+  assert.equal(nudges.nudgedItems.length, 3);
+  assert.equal(nudges.totalPotentialNudgeSavings, 4.85);
 });

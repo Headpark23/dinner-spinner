@@ -1,9 +1,9 @@
 import React from 'react';
 import { useDinner } from '../context/DinnerContext';
-import { BookOpen, ShoppingBasket, CookingPot, Menu } from 'lucide-react';
+import { House, BookOpen, ShoppingBasket, CookingPot, Menu } from 'lucide-react';
 import { cx } from './ui';
 import { FruitMachineIcon } from './FruitMachineIcon';
-import { TAB_OF_VIEW, tonightTabDestination } from '../utils/appShell';
+import { HOME_TAB_DESTINATION, TAB_OF_VIEW, tonightTabDestination } from '../utils/appShell';
 
 export const ArcadeNavBar: React.FC = () => {
   const { activeView, setActiveView, takeawayOverrideActive, pantry, agreedMeal, proposedMeal, shoppingList } =
@@ -27,6 +27,12 @@ export const ArcadeNavBar: React.FC = () => {
   };
 
   const items = [
+    {
+      key: 'home',
+      label: 'Home',
+      icon: House,
+      go: () => setActiveView(HOME_TAB_DESTINATION),
+    },
     {
       key: 'tonight',
       label: hasActiveMeal ? 'Tonight' : 'Spin',
@@ -68,7 +74,7 @@ export const ArcadeNavBar: React.FC = () => {
         aria-label="Main"
         className="pointer-events-auto rounded-[24px] border border-line/90 bg-card/92 p-1.5 shadow-[0_12px_32px_-8px_rgba(28,22,17,0.22),inset_0_1px_0_var(--card-edge)] backdrop-blur-md"
       >
-        <ul className="grid grid-cols-5 gap-1">
+        <ul className="grid grid-cols-6 gap-0.5 sm:gap-1">
           {items.map((item) => {
             const isActive = activeTab === item.key;
             const Icon = item.icon;
@@ -78,16 +84,16 @@ export const ArcadeNavBar: React.FC = () => {
                   onClick={item.go}
                   aria-current={isActive ? 'page' : undefined}
                   className={cx(
-                    'relative flex min-h-[54px] w-full flex-col items-center justify-center gap-1 rounded-[18px] transition-[background-color,color,transform] duration-150 active:scale-[0.98]',
+                    'relative flex min-h-[54px] w-full flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 transition-[background-color,color,transform] duration-150 active:scale-[0.98]',
                     isActive
                       ? 'bg-tomato-soft text-tomato ring-1 ring-tomato/15'
                       : 'text-ink-2 hover:bg-sunk/60 hover:text-ink'
                   )}
                 >
                   <span className="relative">
-                    <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.15 : 1.75} />
+                    <Icon className="h-[20px] w-[20px] sm:h-[22px] sm:w-[22px]" strokeWidth={isActive ? 2.15 : 1.75} />
                     {'count' in item && item.count !== undefined && (
-                      <span className="absolute -top-1.5 -right-3 min-w-[18px] rounded-full bg-tomato px-1 text-center text-[10.5px] font-bold leading-[18px] text-white shadow-sm tabular-nums">
+                      <span className="absolute -top-1.5 -right-2.5 sm:-right-3 min-w-[18px] rounded-full bg-tomato px-1 text-center text-[10.5px] font-bold leading-[18px] text-white shadow-sm tabular-nums">
                         {item.count}
                       </span>
                     )}
@@ -100,7 +106,7 @@ export const ArcadeNavBar: React.FC = () => {
                       />
                     )}
                   </span>
-                  <span className={cx('text-[11.5px] leading-none tracking-[-0.01em]', isActive ? 'font-bold' : 'font-medium')}>
+                  <span className={cx('max-w-full truncate text-[10.5px] sm:text-[11.5px] leading-none tracking-[-0.01em]', isActive ? 'font-bold' : 'font-medium')}>
                     {item.label}
                   </span>
                   {item.hint && <span className="sr-only">, {item.hint}</span>}

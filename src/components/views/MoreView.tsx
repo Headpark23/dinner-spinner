@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { VoteNotificationsCard } from '../VoteNotifications';
 import {
+  Activity,
   Bike,
   BarChart3,
   UsersRound,
@@ -42,6 +43,7 @@ export const MoreView: React.FC<{
   onOpenPrivacy?: () => void;
   onOpenChef?: () => void;
   onOpenBoxes?: () => void;
+  onOpenOwnerStats?: () => void;
 }> = ({
   onOpenProfile,
   onOpenRules,
@@ -50,6 +52,7 @@ export const MoreView: React.FC<{
   onOpenPrivacy = () => {},
   onOpenChef = () => {},
   onOpenBoxes = () => {},
+  onOpenOwnerStats,
 }) => {
   const {
     setActiveView,
@@ -142,7 +145,22 @@ export const MoreView: React.FC<{
     },
   ];
 
+  const showOwnerDashboard = Boolean(onOpenOwnerStats) && (entitlement.isOwner || !entitlement.billingConfigured);
+
   const accountRows: Row[] = [
+    ...(showOwnerDashboard
+      ? [
+          {
+            key: 'owner-stats',
+            icon: <Activity className="h-5 w-5" />,
+            iconTone: 'bg-tomato-soft text-tomato',
+            title: 'Owner stats dashboard',
+            body: 'Users, traffic hits, affiliate link health & live feed status.',
+            onClick: onOpenOwnerStats!,
+            flag: 'Owner',
+          },
+        ]
+      : []),
     {
       key: 'pro',
       icon: <Crown className="h-5 w-5" />,

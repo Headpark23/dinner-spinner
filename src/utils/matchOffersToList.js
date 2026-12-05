@@ -490,10 +490,6 @@ const GENERIC_SHOPPING_MODIFIERS = new Set([
   'large',
   'medium',
   'small',
-  'mini',
-  'baby',
-  'family',
-  'big',
   'pack',
   'packs',
   'tin',
@@ -515,9 +511,6 @@ const GENERIC_SHOPPING_MODIFIERS = new Set([
   'chopped',
   'diced',
   'grated',
-  'whole',
-  'semi',
-  'skimmed',
   'natural',
   'plain',
   'light',
@@ -534,12 +527,421 @@ const GENERIC_SHOPPING_MODIFIERS = new Set([
 ]);
 
 /**
+ * Specialised product categories that must NEVER be suggested for a generic grocery item
+ * unless the user's shopping list item explicitly asks for that category.
+ */
+const RESTRICTED_OFFER_CATEGORIES = [
+  {
+    // Baby formula, infant/toddler milk, weaning pouches, and age-staged toddler products (e.g. "1yr+", "6m+")
+    offerRe:
+      /\b(baby|infant|toddler|formula|follow[\s-]*on|first\s+infant|growing[\s-]*up|stage\s*[1-4]|newborn|weaning|aptamil|kendamil|cow\s*(?:&|and)\s*gate|sma\b|hipp\s+organic|enfamil|ella'?s\s+kitchen|heinz\s+baby|kiddylicious|organix|piccolo|little\s+freddie|big\s+milk)\b|\b\d+\s*(?:m|mo|months?|yr|yrs|years?)\s*\+/i,
+    userOptInRe:
+      /\b(baby|infant|toddler|formula|follow[\s-]*on|growing[\s-]*up|stage\s*[1-4]|newborn|weaning|aptamil|kendamil|cow\s*(?:&|and)\s*gate|sma\b|hipp|enfamil|big\s+milk)\b|\b\d+\s*(?:m|mo|months?|yr|yrs|years?)\s*\+/i,
+  },
+  {
+    // Pet food and pet treats
+    offerRe:
+      /\b(cat|cats|dog|dogs|puppy|puppies|kitten|kittens|pet|pets|whiskas|felix|pedigree|purina|sheba|dreamies|iams|bakers|cesar|gourmet\s+gold|lily'?s\s+kitchen|harringtons)\b/i,
+    userOptInRe:
+      /\b(cat|cats|dog|dogs|puppy|puppies|kitten|kittens|pet|pets|whiskas|felix|pedigree|purina|sheba|dreamies|iams)\b/i,
+  },
+  {
+    // Toiletries, personal care, household cleaning, and supplements
+    offerRe:
+      /\b(shampoo|conditioner|shower\s+gel|shower\s+cream|body\s+wash|body\s+lotion|body\s+butter|hand\s+wash|hand\s+cream|face\s+cream|day\s+cream|night\s+cream|eye\s+cream|moisturis\w*|cleanser|micellar|serum|toothpaste|mouthwash|deodorant|antiperspirant|razor|shaving|sun\s*cream|spf\s*\d+|bleach|detergent|laundry|fabric\s+softener|fabric\s+conditioner|washing[\s-]*up|dishwasher|surface\s+spray|toilet\s+cleaner|air\s+freshener|stain\s+remover|nappies|nappy|wipes|tampons?|sanitary|supplements?|vitamins?\s+tablets?|capsules?|tablets?|lozenges?|pain\s+relief)\b/i,
+    userOptInRe:
+      /\b(shampoo|conditioner|shower\s+gel|shower\s+cream|body\s+wash|body\s+lotion|body\s+butter|hand\s+wash|hand\s+cream|face\s+cream|day\s+cream|night\s+cream|eye\s+cream|moisturis\w*|cleanser|micellar|serum|toothpaste|mouthwash|deodorant|antiperspirant|razor|shaving|sun\s*cream|spf\s*\d+|bleach|detergent|laundry|fabric\s+softener|fabric\s+conditioner|washing[\s-]*up|dishwasher|surface\s+spray|toilet\s+cleaner|air\s+freshener|stain\s+remover|nappies|nappy|wipes|tampons?|sanitary|supplements?|vitamins?|capsules?|tablets?|lozenges?)\b/i,
+  },
+  {
+    // Alcoholic drinks
+    offerRe:
+      /\b(abv|lager|ipa|pale\s+ale|stout|cider|prosecco|champagne|wine|gin|vodka|whisky|whiskey|rum|brandy|tequila|liqueur|cocktail|spritz|premix|hard\s+seltzer)\b/i,
+    userOptInRe:
+      /\b(beer|ale|lager|ipa|stout|cider|prosecco|champagne|wine|gin|vodka|whisky|whiskey|rum|brandy|tequila|liqueur|cocktail|spritz|alcohol|sherry|port)\b/i,
+  },
+];
+
+const PLANT_MILK_TYPES = ['oat', 'almond', 'soya', 'soy', 'coconut', 'cashew', 'hazelnut', 'rice', 'pea', 'hemp'];
+const PLANT_MILK_BRANDS_AND_TERMS = ['plant', 'mylk', 'barista', 'alpro', 'oatly', 'minor figures', 'plenish', 'rude health'];
+
+/**
+ * Per-staple disqualifying qualifiers: when the user's shopping item asks for the base staple
+ * WITHOUT these qualifiers, an offer containing them is a different product and must be rejected.
+ * @type {Record<string, string[]>}
+ */
+const STAPLE_DISQUALIFIERS = {
+  milk: [
+    'chocolate',
+    'dairy milk',
+    'cadbury',
+    'galaxy',
+    'lindt',
+    'kinder',
+    'milkybar',
+    'shake',
+    'milkshake',
+    'latte',
+    'cappuccino',
+    'mocha',
+    'coffee',
+    'frappe',
+    'espresso',
+    'protein',
+    'condensed',
+    'evaporated',
+    'powder',
+    'powdered',
+    'dried',
+    'buttermilk',
+    'kefir',
+    'malted',
+    'horlicks',
+    'ovaltine',
+    'biscuit',
+    'cookie',
+    'cake',
+    'bar',
+    'buttons',
+    'truffle',
+    'ice cream',
+    'pudding',
+    'mousse',
+    'flavoured',
+    'strawberry',
+    'banana',
+    'vanilla',
+    'caramel',
+    'fudge',
+    'wafer',
+  ],
+  butter: [
+    'peanut',
+    'almond',
+    'cashew',
+    'hazelnut',
+    'nut',
+    'pistachio',
+    'cocoa',
+    'shea',
+    'body',
+    'chicken',
+    'curry',
+    'masala',
+    'biscuit',
+    'shortbread',
+    'popcorn',
+    'toffee',
+    'scotch',
+    'buttermilk',
+    'butternut',
+    'croissant',
+    'brioche',
+  ],
+  cheese: [
+    'cake',
+    'cheesecake',
+    'crisp',
+    'crisps',
+    'puff',
+    'puffs',
+    'cracker',
+    'crackers',
+    'biscuit',
+    'sauce',
+    'dip',
+    'soup',
+    'pizza',
+    'mac',
+    'macaroni',
+    'pasta',
+    'burger',
+    'toastie',
+    'sandwich',
+    'nachos',
+    'tortilla',
+    'doritos',
+    'pringles',
+    'cheetos',
+    'wotsits',
+    'mini cheddars',
+    'flavour',
+  ],
+  cream: [
+    'ice',
+    'cracker',
+    'crackers',
+    'cheese',
+    'liqueur',
+    'baileys',
+    'salad',
+    'soda',
+    'egg',
+    'creme',
+    'biscuit',
+    'cookie',
+    'cake',
+    'donut',
+    'doughnut',
+    'eclair',
+    'chocolate',
+    'soup',
+    'pasta',
+    'sauce',
+    'curry',
+    'shaving',
+    'hand',
+    'face',
+    'body',
+    'foot',
+    'sun',
+    'shower',
+  ],
+  bread: [
+    'crumb',
+    'crumbs',
+    'breadcrumbs',
+    'garlic',
+    'ginger',
+    'gingerbread',
+    'shortbread',
+    'stick',
+    'sticks',
+    'breadsticks',
+    'pudding',
+    'crouton',
+    'croutons',
+    'stuffing',
+    'mix',
+  ],
+  sugar: [
+    'zero',
+    'free',
+    'no added',
+    'reduced',
+    'less',
+    'low',
+    'cola',
+    'coke',
+    'pepsi',
+    'fanta',
+    'sprite',
+    'squash',
+    'cordial',
+    'energy',
+    'drink',
+    'soda',
+    'lemonade',
+    'tonic',
+    'tea',
+    'coffee',
+    'yogurt',
+    'cereal',
+    'beans',
+    'ketchup',
+    'jam',
+    'chocolate',
+    'gum',
+    'mint',
+    'sweets',
+  ],
+  chicken: [
+    'stock',
+    'cube',
+    'cubes',
+    'bouillon',
+    'gravy',
+    'soup',
+    'noodle',
+    'noodles',
+    'ramen',
+    'pot noodle',
+    'super noodles',
+    'seasoning',
+    'rub',
+    'marinade',
+    'sauce',
+    'flavour',
+    'crisp',
+    'crisps',
+    'paste',
+    'broth',
+  ],
+  beef: [
+    'stock',
+    'cube',
+    'cubes',
+    'bouillon',
+    'gravy',
+    'soup',
+    'noodle',
+    'noodles',
+    'ramen',
+    'seasoning',
+    'rub',
+    'marinade',
+    'sauce',
+    'flavour',
+    'crisp',
+    'crisps',
+    'broth',
+    'bovril',
+  ],
+  tomato: [
+    'ketchup',
+    'soup',
+    'puree',
+    'paste',
+    'juice',
+    'sauce',
+    'salsa',
+    'chutney',
+    'relish',
+    'crisp',
+    'crisps',
+    'cracker',
+    'pizza',
+    'beans',
+  ],
+  egg: [
+    'chocolate',
+    'creme',
+    'mini',
+    'easter',
+    'kinder',
+    'cadbury',
+    'noodle',
+    'noodles',
+    'mayo',
+    'mayonnaise',
+    'fried rice',
+    'custard',
+    'tart',
+    'scotch',
+    'sandwich',
+  ],
+  pasta: ['sauce', 'bake', 'pesto', 'seasoning', 'salad', 'soup', 'pot'],
+  rice: [
+    'cake',
+    'cakes',
+    'pudding',
+    'milk',
+    'drink',
+    'noodle',
+    'noodles',
+    'vinegar',
+    'wine',
+    'crisp',
+    'crisps',
+    'krispies',
+    'cracker',
+    'crackers',
+    'paper',
+    'flour',
+  ],
+  oil: ['baby', 'body', 'hair', 'bath', 'essential', 'massage', 'beard', 'cleansing', 'tanning', 'fish', 'cod liver', 'omega', 'capsule', 'motor'],
+  water: ['micellar', 'coconut', 'rose', 'tonic', 'soda', 'vitamin', 'flavoured', 'squash', 'cordial', 'toilet', 'mouth', 'watermelon', 'watercress'],
+  yogurt: ['coated', 'raisin', 'raisins', 'bar', 'biscuit', 'drink', 'smoothie', 'frozen', 'ice', 'pouch', 'dressing', 'dip', 'mint'],
+  tea: ['tree', 'iced', 'ice', 'bubble', 'boba', 'cake', 'teacake', 'biscuit', 'towel', 'loaf', 'spoon', 'kombucha'],
+  coffee: ['cake', 'creamer', 'whitener', 'liqueur', 'iced', 'frappe', 'chocolate', 'biscuit', 'syrup', 'filter', 'paper', 'mug'],
+  apple: ['juice', 'cider', 'pie', 'crumble', 'sauce', 'vinegar', 'cake', 'tart', 'strudel', 'turnover', 'squash', 'drink', 'tea', 'bar', 'pouch', 'puree'],
+  orange: ['juice', 'squash', 'cordial', 'marmalade', 'chocolate', 'terry', 'jaffa', 'cake', 'biscuit', 'soda', 'fanta', 'tango', 'drink', 'liqueur', 'blossom', 'curd'],
+  lemon: ['juice', 'curd', 'lemonade', 'drizzle', 'cake', 'biscuit', 'tart', 'pie', 'tea', 'squash', 'drink', 'sorbet', 'bleach', 'washing', 'cleaner', 'spray', 'wipes'],
+  honey: ['roast', 'mustard', 'nut', 'cereal', 'cornflakes', 'cheerios', 'granola', 'bar', 'ham', 'sausage', 'bbq', 'barbecue', 'sauce', 'glaze', 'dressing', 'honeycomb', 'chocolate', 'biscuit', 'tea', 'lozenge'],
+  salt: ['crisp', 'crisps', 'nut', 'nuts', 'popcorn', 'pretzel', 'cracker', 'biscuit', 'caramel', 'chocolate', 'butter', 'bath', 'epsom', 'vinegar', 'pepper', 'chips', 'salted', 'dishwasher'],
+  pepper: ['pepperoni', 'peppermint', 'crisp', 'crisps', 'sauce', 'gravy', 'salami', 'steak', 'soup', 'mayo', 'cheese'],
+  chocolate: ['milk', 'milkshake', 'shake', 'hot', 'spread', 'biscuit', 'cookie', 'cake', 'cereal', 'porridge', 'oat', 'ice cream', 'yogurt', 'mousse', 'pudding', 'croissant', 'brioche', 'protein', 'drink', 'syrup', 'sauce'],
+  oat: ['milk', 'drink', 'barista', 'alpro', 'oatly', 'cake', 'oatcake', 'oatcakes', 'biscuit', 'cookie', 'bar', 'flapjack', 'bread', 'cracker'],
+  ham: ['burger', 'hamburger', 'soup', 'sandwich', 'pizza', 'pasta', 'pie', 'pasty', 'crisp', 'crisps', 'flavour', 'stock'],
+  bacon: ['crisp', 'crisps', 'flavour', 'bits', 'sauce', 'soup', 'pasta', 'pie', 'sandwich', 'burger'],
+  potato: ['crisp', 'crisps', 'waffle', 'waffles', 'chip', 'chips', 'fries', 'hash', 'croquette', 'soup', 'salad', 'gratin', 'gnocchi', 'starch', 'flour'],
+  onion: ['crisp', 'crisps', 'ring', 'rings', 'bhaji', 'chutney', 'marmalade', 'gravy', 'soup', 'dip', 'sauce', 'powder', 'granules', 'salt', 'pickle', 'pickled', 'cracker', 'biscuit'],
+  garlic: ['bread', 'baguette', 'dough', 'balls', 'butter', 'mayo', 'mayonnaise', 'sauce', 'dip', 'aioli', 'crisp', 'crisps', 'cracker', 'kiev', 'powder', 'granules', 'salt', 'paste', 'oil', 'naan', 'flatbread'],
+};
+
+function hasNormalizedPhrase(paddedNormText, phrase) {
+  const clean = normalizeText(phrase);
+  return Boolean(clean) && paddedNormText.includes(` ${clean} `);
+}
+
+function tokenizeNormalized(normText) {
+  return new Set(
+    normText
+      .split(/\s+/)
+      .flatMap((t) => {
+        const clean = t.replace(/^'+|'+$/g, '');
+        const noApos = clean.replace(/'/g, '');
+        return noApos !== clean ? [clean, noApos] : [clean];
+      })
+      .filter((t) => t.length >= 2)
+  );
+}
+
+function primaryProductClause(normTitle) {
+  return normTitle.replace(/\b(?:with|in|flavour|flavoured|flavored|style)\b.*$/, '').trim() || normTitle;
+}
+
+function isDisqualifiedForItem(itemNorm, itemTokens, offerNorm, offerRaw) {
+  const paddedItem = ` ${itemNorm} `;
+  const paddedOffer = ` ${offerNorm} `;
+
+  for (const cat of RESTRICTED_OFFER_CATEGORIES) {
+    if (cat.offerRe.test(offerRaw) && !cat.userOptInRe.test(itemNorm)) {
+      return true;
+    }
+  }
+
+  for (const tok of itemTokens) {
+    const singular = tok.endsWith('es') && STAPLE_DISQUALIFIERS[tok.slice(0, -2)]
+      ? tok.slice(0, -2)
+      : tok.endsWith('s') && STAPLE_DISQUALIFIERS[tok.slice(0, -1)]
+        ? tok.slice(0, -1)
+        : tok;
+
+    const disqualifiers =
+      singular === 'oat' && (hasNormalizedPhrase(paddedItem, 'milk') || hasNormalizedPhrase(paddedItem, 'drink'))
+        ? undefined
+        : STAPLE_DISQUALIFIERS[singular];
+    if (disqualifiers) {
+      for (const phrase of disqualifiers) {
+        if (hasNormalizedPhrase(paddedOffer, phrase) && !hasNormalizedPhrase(paddedItem, phrase)) {
+          return true;
+        }
+      }
+    }
+
+    if (singular === 'milk') {
+      const userRequestedPlantMilk = PLANT_MILK_TYPES.some((t) => hasNormalizedPhrase(paddedItem, t)) ||
+        hasNormalizedPhrase(paddedItem, 'plant') ||
+        hasNormalizedPhrase(paddedItem, 'mylk');
+
+      for (const plantType of PLANT_MILK_TYPES) {
+        if (hasNormalizedPhrase(paddedOffer, plantType) && !hasNormalizedPhrase(paddedItem, plantType)) {
+          return true;
+        }
+      }
+      if (!userRequestedPlantMilk) {
+        for (const term of PLANT_MILK_BRANDS_AND_TERMS) {
+          if (hasNormalizedPhrase(paddedOffer, term) && !hasNormalizedPhrase(paddedItem, term)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
  * Find pre-shop brand cashback nudges for unchecked shopping list items that are NOT
  * already an exact match. Helps users pick a cashback-eligible brand before they shop.
  *
- * Requires EVERY meaningful food token from the shopping item (excluding generic modifiers
- * like "fresh", "tinned", "large") to appear in the live offer's product name / valid SKUs,
- * so specifying a different brand never triggers a wrong nudge.
+ * Strict product-type matching:
+ * - Evaluates each eligible SKU individually (no cross-SKU token bleed)
+ * - Blocks baby/formula, pet, toiletries/household, and alcohol offers unless explicitly requested
+ * - Blocks derived/different-product offers for common staples (e.g. "milk" never matches
+ *   baby formula, chocolate, milkshakes, or plant milks)
+ * - Ignores secondary-ingredient clauses ("in tomato sauce", "with cheese") unless requested
  *
  * @param {ShoppingListItemLike[]} shoppingList
  * @param {CashbackOffer[]} [offers]
@@ -561,20 +963,24 @@ export function findPreShopCashbackNudges(shoppingList, offers = [], options = {
     return { nudgesByItemId, nudgedItems, totalPotentialNudgeSavings: 0 };
   }
 
-  const offerTokenCache = safeOffers.map((offer) => {
-    const combined = [offer.productName, ...(Array.isArray(offer.validProducts) ? offer.validProducts : [])].join(' ');
-    const norm = normalizeText(combined);
-    const tokens = new Set(
-      norm
-        .split(/\s+/)
-        .flatMap((t) => {
-          const clean = t.replace(/^'+|'+$/g, '');
-          const noApos = clean.replace(/'/g, '');
-          return noApos !== clean ? [clean, noApos] : [clean];
-        })
-        .filter((t) => t.length >= 2)
-    );
-    return { offer, tokens };
+  const offerEntries = safeOffers.map((offer) => {
+    const skuTitles =
+      Array.isArray(offer.validProducts) && offer.validProducts.length > 0
+        ? offer.validProducts
+        : [offer.productName];
+    const offerRaw = [offer.productName, ...skuTitles, offer.notes].filter(Boolean).join(' ');
+    const offerNorm = normalizeText(offerRaw);
+    const productNorm = normalizeText(offer.productName || '');
+    const productPrimary = primaryProductClause(productNorm);
+    const skus = skuTitles.map((title) => {
+      const fullNorm = normalizeText(title);
+      const primaryNorm = primaryProductClause(fullNorm);
+      return {
+        fullTokens: tokenizeNormalized(`${productNorm} ${fullNorm}`),
+        primaryTokens: tokenizeNormalized(`${productPrimary} ${primaryNorm}`),
+      };
+    });
+    return { offer, offerRaw, offerNorm, skus };
   });
 
   for (let i = 0; i < safeList.length; i++) {
@@ -583,13 +989,22 @@ export function findPreShopCashbackNudges(shoppingList, offers = [], options = {
     const key = item.id ?? `${item.name}_${i}`;
     if (exactMap[key]?.length) continue;
 
+    const itemNorm = normalizeText(item.name);
     const itemTokens = extractCoreTokens(item.name).filter(
       (t) => t.length >= 3 && !GENERIC_SHOPPING_MODIFIERS.has(t) && !/^\d+$/.test(t)
     );
     if (itemTokens.length === 0) continue;
 
-    const matched = offerTokenCache
-      .filter(({ tokens }) => itemTokens.every((tok) => tokenPresentInCandidate(tok, tokens)))
+    const itemHasSecondaryClause = /\b(?:with|in|flavour|flavoured|flavored|style)\b/.test(itemNorm);
+
+    const matched = offerEntries
+      .filter(({ offerRaw, offerNorm, skus }) => {
+        if (isDisqualifiedForItem(itemNorm, itemTokens, offerNorm, offerRaw)) return false;
+        return skus.some(({ fullTokens, primaryTokens }) => {
+          const targetTokens = itemHasSecondaryClause ? fullTokens : primaryTokens;
+          return itemTokens.every((tok) => tokenPresentInCandidate(tok, targetTokens));
+        });
+      })
       .map(({ offer }) => offer)
       .sort((a, b) => (Number(b.cashbackAmount) || 0) - (Number(a.cashbackAmount) || 0));
 

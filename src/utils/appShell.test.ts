@@ -33,3 +33,12 @@ test('Tonight tab routes to Vote/Cook when a meal is in play and Spinner otherwi
   assert.equal(shell.tonightTabDestination(false), 0);
   assert.equal(shell.tonightTabDestination(true), 3);
 });
+
+test('Bottom navigation exposes Home and covers every tab referenced by TAB_OF_VIEW', async () => {
+  const shell = await loadShell();
+  assert.equal(shell.NAV_TAB_KEYS[0], 'home');
+  assert.ok(shell.NAV_TAB_KEYS.includes('tonight'));
+  for (const tab of Object.values(shell.TAB_OF_VIEW)) {
+    assert.ok(shell.NAV_TAB_KEYS.includes(tab), `missing nav tab ${tab}`);
+  }
+});

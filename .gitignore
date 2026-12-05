@@ -15,5 +15,6 @@ coverage/
 
 .households.json
 .households.users.json
+.households.telemetry.json
 .library.json
 dist-server

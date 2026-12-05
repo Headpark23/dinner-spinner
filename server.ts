@@ -36,6 +36,7 @@ import { extractRecipeFromHtml, htmlToText } from './src/utils/recipeImport';
 import { Household, HttpError, MealsBook, Store, UserLink, createFileStore, createStoreFromEnv, mutate, mutateMealsBook } from './src/server/store';
 import { cleanSub, notActor, pushPublicKey, sendToAll, voteMessage, type PushSub } from './src/server/push';
 import { applyTonightOp, clipText, tonightOf } from './src/server/tonight';
+import { buildOwnerStatsSnapshot, createTelemetryTracker, verifyOwnerSecret } from './src/server/ownerStats';
 import { SHARED, SHARED_NAMES, applySharedOp, emptyShared, isLargeShared, isSharedName, type SharedName, type SharedPollEntry, type SharedState } from './src/utils/sharedSync';
 
 dotenv.config();
@@ -52,10 +53,23 @@ const IS_TEST = process.env.NODE_ENV === 'test';
 const HOUSEHOLDS_PATH = IS_TEST ? null : path.resolve(__dirname, '.households.json');
 
 app.disable('x-powered-by');
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
+  const p = req.path || '/';
+  const isAsset =
+    p.startsWith('/assets/') ||
+    p.startsWith('/photos/') ||
+    p.startsWith('/icons/') ||
+    p.startsWith('/fonts/') ||
+    /\.(?:js|css|map|png|jpg|jpeg|webp|svg|ico|woff2?|json|txt)$/i.test(p);
+  const isOwnerEndpoint = p.startsWith('/api/owner/');
+  if (!isAsset && !isOwnerEndpoint) {
+    res.on('finish', () => {
+      telemetry.recordHit(p, res.statusCode);
+    });
+  }
   next();
 });
 
@@ -1392,6 +1406,13 @@ app.get('/api/cashback/offers', rateLimit('cashback', 60, 10 * 60_000), async (_
 });
 
 const affiliateClicks = new Map<string, number>();
+const telemetry = createTelemetryTracker(() => store);
+export const resetTelemetryForTests = () => telemetry.resetForTests();
+
+let ownerProbeFetchImpl: typeof fetch = fetch;
+export const useOwnerProbeFetch = (fn: typeof fetch) => {
+  ownerProbeFetchImpl = fn;
+};
 
 app.get('/api/deals/click', rateLimit('deal click', 120, 10 * 60_000), (req, res) => {
   const target = String(req.query.url || '').trim();
@@ -1402,8 +1423,84 @@ app.get('/api/deals/click', rateLimit('deal click', 120, 10 * 60_000), (req, res
   }
   const key = `${channel}:${provider}`;
   affiliateClicks.set(key, (affiliateClicks.get(key) || 0) + 1);
+  telemetry.recordAffiliateClick(channel, provider);
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.redirect(302, target);
+});
+
+async function resolveOwnerAuthMode(req: express.Request): Promise<'owner-household' | 'owner-secret' | 'local-dev' | null> {
+  const auth = await authenticate(req);
+  if (auth) {
+    const ent = entitlementForHousehold(auth.id, auth.household);
+    if (ent.isOwner) return 'owner-household';
+  }
+  const secretEnv = process.env.OWNER_DASHBOARD_SECRET;
+  const providedSecret = req.header('x-owner-secret');
+  if (verifyOwnerSecret(providedSecret, secretEnv)) {
+    return 'owner-secret';
+  }
+  const hasAnyOwnerConfig = Boolean(
+    process.env.PRO_OWNER_EMAILS?.trim() ||
+      process.env.PRO_OWNER_EMAIL?.trim() ||
+      process.env.PRO_OWNER_HOUSEHOLDS?.trim() ||
+      secretEnv?.trim()
+  );
+  const ip = req.ip || '';
+  const isLocalIp = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  if (!hasAnyOwnerConfig && process.env.NODE_ENV !== 'production' && !process.env.VERCEL && isLocalIp) {
+    return 'local-dev';
+  }
+  return null;
+}
+
+app.get('/api/owner/stats', rateLimit('owner stats', 60, 10 * 60_000), async (req, res) => {
+  try {
+    const authMode = await resolveOwnerAuthMode(req);
+    if (!authMode) {
+      return res.status(403).json({ error: 'Owner access required.' });
+    }
+    const runLiveProbes = req.query.checkLinks === '1' || req.query.checkLinks === 'true';
+    const forceRefreshProbes = req.query.refresh === '1' || req.query.refresh === 'true';
+
+    const [telemetrySnap, cashbackSnap, dealsSnap] = await Promise.all([
+      telemetry.getSnapshot(),
+      cashbackService.getOffers().catch(() => null),
+      dealsService.getTodayDeals().catch(() => null),
+    ]);
+
+    const stripeCfg = readStripeConfig();
+    const billingConfigured = isStripeConfigured(stripeCfg);
+    const snapshot = await buildOwnerStatsSnapshot({
+      store,
+      telemetry: telemetrySnap,
+      uptimeSeconds: telemetry.getUptimeSeconds(),
+      authMode,
+      billingConfigured,
+      configFlags: {
+        gemini: hasRealGeminiKey,
+        stripe: billingConfigured,
+        redis: store.backendKind === 'redis',
+        googleSignIn: Boolean(GOOGLE_CLIENT_ID),
+        webPush: Boolean(pushPublicKey()),
+        awin: Boolean(process.env.AWIN_API_TOKEN?.trim() && process.env.AWIN_PUBLISHER_ID?.trim()),
+        ownerAllowlist: Boolean(
+          process.env.PRO_OWNER_EMAILS?.trim() ||
+            process.env.PRO_OWNER_EMAIL?.trim() ||
+            process.env.PRO_OWNER_HOUSEHOLDS?.trim()
+        ),
+        ownerSecret: Boolean(process.env.OWNER_DASHBOARD_SECRET?.trim()),
+      },
+      cashbackSnapshot: cashbackSnap,
+      dealsSnapshot: dealsSnap,
+      runLiveProbes,
+      forceRefreshProbes,
+      fetchImpl: ownerProbeFetchImpl,
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json(snapshot);
+  } catch (err) {
+    fail(res, err);
+  }
 });
 
 app.get('/api/deals/pins', requireHousehold, (req, res) => {
