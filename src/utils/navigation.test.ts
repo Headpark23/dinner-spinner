@@ -15,6 +15,9 @@ test('root opens Home while the spinner and every existing feature keep a stable
   assert.equal(nav.viewFromPath('/recipes'), 5);
   assert.equal(nav.viewFromPath('/shopping'), 6);
   assert.equal(nav.viewFromPath('/more'), 7);
+  assert.equal(nav.viewFromPath('/christmas'), 10);
+  assert.equal(nav.viewFromQuery('christmas'), 10);
+  assert.equal(nav.viewFromQuery('xmas'), 10);
 });
 
 test('legacy kitchen links and trailing slashes continue to resolve', async () => {
@@ -60,5 +63,6 @@ test('viewLabel resolves human-readable labels for context-aware Back buttons', 
   assert.equal(nav.viewLabel(1), 'Takeaway');
   assert.equal(nav.viewLabel(3), 'Tonight');
   assert.equal(nav.viewLabel(7), 'More');
+  assert.equal(nav.viewLabel(10), 'Christmas');
   assert.equal(nav.viewLabel(999), 'Home');
 });

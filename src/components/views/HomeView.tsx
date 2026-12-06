@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Flame, Receipt, ShoppingBasket } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Flame, Receipt, ShoppingBasket, Sparkles } from 'lucide-react';
 import { useDinner } from '../../context/DinnerContext';
 import { resolveMealPhoto } from '../../data/photos';
 import { CupboardSheet } from '../CupboardSheet';
@@ -322,6 +322,36 @@ export const HomeView: React.FC<{
         </div>
 
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sunk text-ink-2 transition-colors group-hover:bg-tomato group-hover:text-white">
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </span>
+      </button>
+
+      {/* SEASONAL OCCASION SPOTLIGHT: CHRISTMAS DINNER PLANNER */}
+      <button
+        type="button"
+        onClick={() => setActiveView(10)}
+        aria-label="Christmas Dinner Planner. Top 20 chefs tips, backwards timings, shopping list and UK cashback."
+        className="group flex w-full items-center gap-3.5 overflow-hidden rounded-[22px] border border-sage/35 bg-gradient-to-r from-[#183a2c] via-[#214b39] to-[#2c593c] p-3 pr-3.5 text-left text-white shadow-[var(--shadow-card)] outline-none transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-elevated)] focus-visible:ring-3 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:translate-y-0 active:scale-[0.985]"
+      >
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-[#f6d58b] ring-1 ring-white/20 backdrop-blur-xs">
+          <Sparkles className="h-6 w-6" aria-hidden="true" />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-display text-[18px] font-semibold leading-tight text-white">
+              Christmas Dinner
+            </span>
+            <span className="inline-flex items-center rounded-full bg-tomato px-2 py-0.5 text-[10.5px] font-bold tracking-[0.02em] text-white">
+              Top 20 chefs
+            </span>
+          </div>
+          <p className="mt-0.5 truncate text-[12.5px] leading-snug text-white/85">
+            Live backwards timings, scaled shopping list &amp; cashback stack
+          </p>
+        </div>
+
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors group-hover:bg-tomato">
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </span>
       </button>

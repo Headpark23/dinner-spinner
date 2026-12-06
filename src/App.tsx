@@ -15,6 +15,7 @@ import { ScorecardView } from './components/views/ScorecardView';
 import { MoreView } from './components/views/MoreView';
 import { HomeView } from './components/views/HomeView';
 import { DealsView } from './components/views/DealsView';
+import { OccasionView } from './components/views/OccasionView';
 import { UpdateNotice } from './components/InstallUpdate';
 import { MilestoneToast } from './components/MilestoneToast';
 import { DinnerSteps, InProgressBanner, useDinnerStage } from './components/DinnerSteps';
@@ -312,6 +313,12 @@ const MainCabinet: React.FC = () => {
               <>
                 <BackButton fallbackView={7} />
                 <DealsView />
+              </>
+            )}
+            {activeView === 10 && (
+              <>
+                <BackButton fallbackView={8} />
+                <OccasionView occasionId="christmas" />
               </>
             )}
           </div>

@@ -19,6 +19,7 @@ import {
   Check,
   Coffee,
   Tag,
+  Sparkles,
 } from 'lucide-react';
 import { useDinner } from '../../context/DinnerContext';
 import { useBilling } from '../../utils/useBilling';
@@ -111,6 +112,15 @@ export const MoreView: React.FC<{
         : '£2.99/mo, £24.99/yr, or £39.99 Lifetime — one plan covers the whole family.';
 
   const toolRows: Row[] = [
+    {
+      key: 'christmas',
+      icon: <Sparkles className="h-5 w-5" />,
+      iconTone: 'bg-sage-soft text-sage',
+      title: 'Christmas Dinner',
+      body: 'Top 20 chefs’ tips, backwards timings, scaled shopping list & UK cashback stack.',
+      onClick: () => setActiveView(10),
+      flag: 'Festive',
+    },
     {
       key: 'ai-chef',
       icon: <ChefHat className="h-5 w-5" />,

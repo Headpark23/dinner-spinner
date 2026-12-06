@@ -21,6 +21,7 @@ export const TAB_OF_VIEW: Record<number, NavTabKey> = {
   4: 'more',
   7: 'more',
   9: 'more',
+  10: 'more',
 };
 
 export const isHomeView = (view: number): boolean => view === HOME_VIEW;
