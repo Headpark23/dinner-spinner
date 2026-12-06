@@ -340,14 +340,14 @@ export const HomeView: React.FC<{
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-display text-[18px] font-semibold leading-tight text-white">
-              Christmas Dinner
+              Christmas &amp; Occasions
             </span>
             <span className="inline-flex items-center rounded-full bg-tomato px-2 py-0.5 text-[10.5px] font-bold tracking-[0.02em] text-white">
-              Top 20 chefs
+              9 event planners
             </span>
           </div>
           <p className="mt-0.5 truncate text-[12.5px] leading-snug text-white/85">
-            Live backwards timings, scaled shopping list &amp; cashback stack
+            Christmas, Parties, Sunday Roast, BBQ, NYE, Easter &amp; cashback
           </p>
         </div>
 

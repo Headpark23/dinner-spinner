@@ -318,7 +318,7 @@ const MainCabinet: React.FC = () => {
             {activeView === 10 && (
               <>
                 <BackButton fallbackView={8} />
-                <OccasionView occasionId="christmas" />
+                <OccasionView />
               </>
             )}
           </div>

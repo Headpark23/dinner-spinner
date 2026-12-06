@@ -22,7 +22,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useDinner } from '../../context/DinnerContext';
-import { getOccasionPack } from '../../data/occasions';
+import { getOccasionPack, OCCASION_LIST } from '../../data/occasions';
 import type { OccasionChefCategory } from '../../types/occasion';
 import {
   buildOccasionShoppingList,
@@ -90,8 +90,21 @@ function loadOccasionState(
   }
 }
 
-export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = 'christmas' }) => {
-  const pack = useMemo(() => getOccasionPack(occasionId), [occasionId]);
+const ACTIVE_OCCASION_KEY = 'ds_active_occasion_id_v1';
+
+export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId }) => {
+  const [selectedOccasionId, setSelectedOccasionId] = useState<string>(() => {
+    if (occasionId) return occasionId;
+    try {
+      const saved = localStorage.getItem(ACTIVE_OCCASION_KEY);
+      if (saved) return saved;
+    } catch {
+      // ignore
+    }
+    return 'christmas';
+  });
+
+  const pack = useMemo(() => getOccasionPack(selectedOccasionId), [selectedOccasionId]);
   const { addShoppingItems, setActiveView } = useDinner();
 
   const [state, setState] = useState<StoredOccasionState>(() =>
@@ -103,6 +116,30 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
       doneStepIds: [],
     })
   );
+
+  const selectOccasion = (id: string) => {
+    const nextPack = getOccasionPack(id);
+    setSelectedOccasionId(nextPack.id);
+    try {
+      localStorage.setItem(ACTIVE_OCCASION_KEY, nextPack.id);
+    } catch {
+      // ignore
+    }
+    setState(
+      loadOccasionState(nextPack.id, {
+        centrepieceId: nextPack.centrepieces[0].id,
+        guests: nextPack.defaultGuests,
+        serveTime: nextPack.defaultServeTime,
+        donePrepIds: [],
+        doneStepIds: [],
+      })
+    );
+    setAddedAllBanner(false);
+    setAddedItemIds({});
+    setChefCategory('all');
+    setChefQuery('');
+    setAlertNotice(null);
+  };
 
   const [activeTab, setActiveTab] = useState<OccasionTab>('timings');
   const [prepExpanded, setPrepExpanded] = useState(true);
@@ -287,7 +324,7 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
 
   const tabs: { id: OccasionTab; label: string; badge?: string }[] = [
     { id: 'timings', label: 'Timings', badge: `${steps.filter((s) => s.done).length}/${steps.length}` },
-    { id: 'chefs', label: '20 Chefs' },
+    { id: 'chefs', label: `${pack.chefTips.length} Chefs` },
     { id: 'shopping', label: 'Shopping', badge: `${shopping.items.length}` },
     {
       id: 'cashback',
@@ -301,6 +338,38 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
 
   return (
     <div className="space-y-4 pb-8">
+      {/* Occasions Hub Switcher */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <p className="eyebrow">Occasions ({OCCASION_LIST.length})</p>
+          <span className="text-[11.5px] font-medium text-ink-3">Switch event anytime</span>
+        </div>
+        <div
+          role="navigation"
+          aria-label="Choose an occasion"
+          className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {OCCASION_LIST.map((occ) => {
+            const active = occ.id === pack.id;
+            return (
+              <button
+                key={occ.id}
+                type="button"
+                onClick={() => selectOccasion(occ.id)}
+                className={cx(
+                  'shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-all',
+                  active
+                    ? 'border-ink bg-ink text-white shadow-xs'
+                    : 'border-line bg-card text-ink-2 hover:border-line-strong hover:text-ink'
+                )}
+              >
+                {occ.title}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Editorial Hero + Controls */}
       <Card className="overflow-hidden border-line-strong">
         <div className="relative h-44 w-full overflow-hidden bg-[#1b3a2c] sm:h-52">
@@ -599,7 +668,7 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
               <div>
                 <p className="eyebrow text-tomato">Backwards from {state.serveTime}</p>
                 <h2 className="mt-0.5 font-display text-[20px] font-semibold text-ink">
-                  Christmas Day schedule
+                  {pack.title} schedule
                 </h2>
               </div>
               <div className="flex items-center gap-2">
@@ -717,7 +786,7 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
             <div>
               <p className="eyebrow text-tomato">Researched culinary playbook</p>
               <h2 className="mt-0.5 font-display text-[20px] font-semibold text-ink">
-                Top 20 chefs’ best Christmas tips
+                Top {pack.chefTips.length} chef tips for {pack.title}
               </h2>
             </div>
 
@@ -747,7 +816,7 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
                         : 'border-line bg-sunk/70 text-ink-2 hover:text-ink'
                     )}
                   >
-                    {cat.label}
+                    {cat.id === 'all' ? `All (${pack.chefTips.length})` : cat.label}
                   </button>
                 );
               })}
@@ -810,7 +879,7 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
                   Scaled for {state.guests} guests · {timing.centrepiece.shortName}
                 </p>
                 <h2 className="mt-0.5 font-display text-[20px] font-semibold text-ink">
-                  Christmas shopping list ({shopping.items.length} items)
+                  {pack.title} shopping list ({shopping.items.length} items)
                 </h2>
                 <p className="mt-0.5 text-[13px] text-ink-2">
                   Est. UK supermarket total:{' '}
@@ -950,7 +1019,7 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
                 <BadgePoundSterling className="h-6 w-6" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="eyebrow text-sage">UK Christmas Cashback Stack</p>
+                <p className="eyebrow text-sage">UK {pack.title} Cashback Stack</p>
                 <h2 className="mt-0.5 font-display text-[22px] font-semibold leading-tight text-ink tabular-nums">
                   Save ~{formatGBP(estCashbackStackGbp + liveCashbackSummary.totalPotentialSavings)} on your{' '}
                   {formatGBP(shopping.estimatedTotalGbp)} shop
@@ -1048,14 +1117,27 @@ export const OccasionView: React.FC<{ occasionId?: string }> = ({ occasionId = '
         </div>
       )}
 
-      {/* Future Occasions hint footer */}
-      <Card className="flex items-center justify-between gap-3 border-dashed border-line-strong bg-paper/60 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <UtensilsCrossed className="h-4 w-4 shrink-0 text-ink-3" />
-          <p className="text-[12.5px] text-ink-2">
-            Powered by the Dinner Spinner Occasions Engine — ready for House Parties, Sunday Roasts,
-            BBQs &amp; Easter next.
-          </p>
+      {/* All Occasions Quick Grid */}
+      <Card className="space-y-2.5 p-4">
+        <div className="flex items-center gap-2">
+          <UtensilsCrossed className="h-4 w-4 text-tomato" />
+          <p className="text-[13.5px] font-bold text-ink">Plan another occasion</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {OCCASION_LIST.filter((o) => o.id !== pack.id).map((occ) => (
+            <button
+              key={occ.id}
+              type="button"
+              onClick={() => {
+                selectOccasion(occ.id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="rounded-xl border border-line bg-paper/70 px-3 py-2 text-left transition hover:border-line-strong hover:bg-sunk"
+            >
+              <p className="truncate text-[13px] font-semibold text-ink">{occ.title}</p>
+              <p className="text-[11px] text-ink-3">{occ.badge}</p>
+            </button>
+          ))}
         </div>
       </Card>
 

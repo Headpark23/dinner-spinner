@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHRISTMAS_DINNER_PACK, getOccasionPack } from '../data/occasions';
+import { CHRISTMAS_DINNER_PACK, getOccasionPack, OCCASION_LIST } from '../data/occasions';
 import {
   buildOccasionShoppingList,
   buildOccasionTimeline,
@@ -73,4 +73,30 @@ test('cashback stack estimate scales positively with basket value', () => {
   const largeEst = estimateCashbackStackGbp(CHRISTMAS_DINNER_PACK, 160);
   assert.ok(smallEst > 10);
   assert.ok(largeEst > smallEst);
+});
+
+test('all 9 registered occasions produce valid timelines, scaled shopping lists, chef tips & cashback stacks', () => {
+  assert.equal(OCCASION_LIST.length, 9);
+  const ids = new Set(OCCASION_LIST.map((o) => o.id));
+  assert.equal(ids.size, 9);
+
+  for (const pack of OCCASION_LIST) {
+    assert.ok(pack.centrepieces.length >= 2, `${pack.id} should have at least 2 centrepieces`);
+    assert.ok(pack.chefTips.length >= 4, `${pack.id} should have at least 4 chef tips`);
+    assert.ok(pack.cashbackPlays.length >= 5, `${pack.id} should have cashback plays`);
+
+    for (const c of pack.centrepieces) {
+      const { steps } = buildOccasionTimeline(pack, c.id, pack.defaultGuests, pack.defaultServeTime);
+      assert.ok(steps.length >= 4, `${pack.id}/${c.id} should have timeline steps`);
+      for (let i = 1; i < steps.length; i++) {
+        assert.ok(steps[i].minutesFromMidnight >= steps[i - 1].minutesFromMidnight);
+      }
+      assert.ok(steps.every((s) => !s.title.includes('{') && !s.detail.includes('{')));
+
+      const shop = buildOccasionShoppingList(pack, c.id, pack.defaultGuests);
+      assert.ok(shop.items.length >= 4, `${pack.id}/${c.id} should have shopping items`);
+      assert.ok(shop.estimatedTotalGbp > 15);
+      assert.ok(estimateCashbackStackGbp(pack, shop.estimatedTotalGbp) > 5);
+    }
+  }
 });

@@ -116,10 +116,10 @@ export const MoreView: React.FC<{
       key: 'christmas',
       icon: <Sparkles className="h-5 w-5" />,
       iconTone: 'bg-sage-soft text-sage',
-      title: 'Christmas Dinner',
-      body: 'Top 20 chefs’ tips, backwards timings, scaled shopping list & UK cashback stack.',
+      title: 'Occasions & Christmas',
+      body: '9 event planners: Christmas (top 20 chefs), House Party, Sunday Roast, NYE, BBQ, Easter & more.',
       onClick: () => setActiveView(10),
-      flag: 'Festive',
+      flag: '9 events',
     },
     {
       key: 'ai-chef',

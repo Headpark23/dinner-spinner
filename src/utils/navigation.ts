@@ -1,6 +1,7 @@
 export const HOME_VIEW = 8;
 export const DEALS_VIEW = 9;
 export const CHRISTMAS_VIEW = 10;
+export const OCCASIONS_VIEW = 10;
 
 // Indexed by the stable internal view id. Home was added at 8 so existing
 // links, notifications and shared state can keep their original ids.
@@ -47,11 +48,14 @@ const QUERY_VIEWS: Record<string, number> = {
   '10': CHRISTMAS_VIEW,
   christmas: CHRISTMAS_VIEW,
   xmas: CHRISTMAS_VIEW,
+  occasions: OCCASIONS_VIEW,
+  party: OCCASIONS_VIEW,
 };
 
 export function viewFromPath(pathname: string): number | null {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/kitchen') return 2;
+  if (clean === '/occasions') return OCCASIONS_VIEW;
   const index = VIEW_PATHS.indexOf(clean as (typeof VIEW_PATHS)[number]);
   return index === -1 ? null : index;
 }
@@ -76,7 +80,7 @@ export const VIEW_LABELS: Record<number, string> = {
   7: 'More',
   [HOME_VIEW]: 'Home',
   [DEALS_VIEW]: 'Deals',
-  [CHRISTMAS_VIEW]: 'Christmas',
+  [OCCASIONS_VIEW]: 'Occasions',
 };
 
 export function viewLabel(view: number): string {
