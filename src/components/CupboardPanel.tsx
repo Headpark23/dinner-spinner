@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { Camera, Plus, Trash2 } from 'lucide-react';
+import { Barcode, Camera, Plus, Trash2 } from 'lucide-react';
 import { useDinner } from '../context/DinnerContext';
 import { itemIcon } from '../utils/itemIcon';
 import { SHELVES } from '../utils/storeCupboard';
 import { Button, Card, IconButton, Select, TextInput, cx } from './ui';
+import { FoodFactsSheet } from './FoodFactsSheet';
 
 /** Tins, jars, sauces, spices and dry goods. Shared by the family group, like the shopping list. */
 export const CupboardPanel: React.FC<{ onScan: () => void }> = ({ onScan }) => {
   const { cupboard, addCupboardItems, setCupboardLow, removeCupboardItem, householdCode, listsOnline } = useDinner();
   const [name, setName] = useState('');
   const [shelf, setShelf] = useState('auto');
+  const [lookup, setLookup] = useState<string | null>(null);
   const low = cupboard.filter((c) => c.low).length;
 
   const groups = Array.from(new Set([...SHELVES, ...cupboard.map((c) => c.shelf)]))
@@ -47,6 +49,20 @@ export const CupboardPanel: React.FC<{ onScan: () => void }> = ({ onScan }) => {
           <Camera className="h-3.5 w-3.5" /> Scan shelf
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={() => setLookup('')}
+        className="flex w-full items-center gap-3 rounded-2xl border border-line/90 bg-card px-3.5 py-3 text-left hover:border-line-strong"
+      >
+        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tomato-soft text-tomato">
+          <Barcode className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">Check a product</span>
+          <span className="block text-[12.5px] text-ink-3">Calories, traffic lights and allergens, checked against your family</span>
+        </span>
+      </button>
 
       <Card as="div" className="p-3.5">
         <form
@@ -110,14 +126,19 @@ export const CupboardPanel: React.FC<{ onScan: () => void }> = ({ onScan }) => {
                     >
                       {itemIcon(item.name)}
                     </span>
-                    <div className="min-w-0 flex-1 py-1">
+                    <button
+                      type="button"
+                      onClick={() => setLookup(item.name)}
+                      title={`Check nutrition and allergens for ${item.name}`}
+                      className="min-w-0 flex-1 py-1 text-left"
+                    >
                       <p className="truncate text-[15px] font-medium">{item.name}</p>
                       {(item.quantity || item.addedBy) && (
                         <p className="truncate text-[12px] text-ink-3">
                           {[item.quantity, item.addedBy && `added by ${item.addedBy}`].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                    </div>
+                    </button>
                     <button
                       onClick={() => setCupboardLow(item.id, !item.low)}
                       aria-pressed={!!item.low}
@@ -139,9 +160,10 @@ export const CupboardPanel: React.FC<{ onScan: () => void }> = ({ onScan }) => {
               </ul>
             </section>
           ))}
-          <p className="text-center text-[12px] text-ink-3">Tap “In stock” when something runs low and it goes straight on the shopping list.</p>
+          <p className="text-center text-[12px] text-ink-3">Tap an item to check its nutrition and allergens. Tap “In stock” when something runs low and it goes straight on the shopping list.</p>
         </>
       )}
+      <FoodFactsSheet isOpen={lookup !== null} onClose={() => setLookup(null)} initialQuery={lookup ?? ''} />
     </div>
   );
 };

@@ -11,6 +11,7 @@ import { cleanLog, unionLog } from './src/utils/history';
 import { DEFAULT_RADIUS_M, MAX_RADIUS_M, chainOf, cleanHub, distanceM, emptyHub, mergeHub, placeFromHtml, sameSpot, type SharedSpot } from './src/utils/takeaways';
 import { createPlaces, type Places } from './src/server/places';
 import { createPhotoSearch } from './src/server/photoSearch';
+import { createFoodFacts } from './src/server/foodFacts';
 import { createChefRecommender } from './src/server/chefRecommend';
 import { createDealsService } from './src/server/dealsFeed';
 import { createCashbackService } from './src/server/cashbackFeed';
@@ -1282,6 +1283,26 @@ app.get('/api/photos/find', rateLimit('photo', 60, 10 * 60_000), async (req, res
   const found = await photoSearch.findPhoto(title);
   res.set('Cache-Control', 'public, max-age=86400');
   res.json({ photo: found });
+});
+
+// Nutrition and allergens for shop-bought products (Open Food Facts). Only the search words or barcode are sent.
+let foodFacts = createFoodFacts(fetch);
+export const useFoodFacts = (next: ReturnType<typeof createFoodFacts>) => {
+  foodFacts = next;
+};
+app.get('/api/food/search', rateLimit('food search', 40, 10 * 60_000), async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (q.length < 2) return res.status(400).json({ error: 'Type a product name or barcode.' });
+  try {
+    const products = /^[\d\s-]{8,18}$/.test(q)
+      ? [await foodFacts.byBarcode(q)].filter(Boolean)
+      : await foodFacts.search(q);
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json({ products });
+  } catch (err) {
+    console.warn('Food lookup failed', err);
+    res.status(502).json({ error: 'The food database is not answering right now. Try again in a minute.' });
+  }
 });
 
 // AI Chef recipe maker: recommends 3 top-chef-inspired dishes from the household's logged ingredients,
